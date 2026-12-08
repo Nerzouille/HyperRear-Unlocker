@@ -85,7 +85,7 @@ fun HomeScreen(
             )
         }
 
-        sectionTitle(context.getString(R.string.home_section_setup))
+        sectionTitle(R.string.home_section_setup)
         val showRestricted = !access && sideloaded
         val setupKeys =
             buildList {
@@ -188,7 +188,7 @@ fun HomeScreen(
             }
         }
 
-        sectionTitle(context.getString(R.string.home_section_status))
+        sectionTitle(R.string.home_section_status)
         item(key = "card") {
             val summary =
                 when {
@@ -224,7 +224,7 @@ fun HomeScreen(
             )
         }
 
-        sectionTitle(context.getString(R.string.home_section_more))
+        sectionTitle(R.string.home_section_more)
         item(key = "apps") {
             SettingsItem(
                 title = stringResource(R.string.home_apps),

@@ -3,6 +3,7 @@
 
 package io.github.nerzouille.hyperrear.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,10 +72,13 @@ fun SettingsScaffold(
     }
 }
 
-fun LazyListScope.sectionTitle(text: String) {
+fun LazyListScope.sectionTitle(
+    @StringRes text: Int,
+) {
+    // Resolved inside the item, a composable: a string read from the Context wouldn't follow configuration changes.
     item(key = "section:$text") {
         Text(
-            text = text,
+            text = stringResource(text),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
