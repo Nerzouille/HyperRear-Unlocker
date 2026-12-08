@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Nerzouille
+
+package io.github.nerzouille.hyperrear.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore(name = "settings")
+
+/** Per-app choice: native apps are off unless turned on, every other app is on unless turned off. */
+data class AppRules(
+    val turnedOn: Set<String> = emptySet(),
+    val turnedOff: Set<String> = emptySet(),
+) {
+    fun isEnabled(packageName: String): Boolean =
+        if (NativeApps.isNative(packageName)) packageName in turnedOn else packageName !in turnedOff
+}
+
+class Settings(
+    context: Context,
+) {
+    private val store = context.applicationContext.dataStore
+
+    private object Keys {
+        val enabled = booleanPreferencesKey("enabled")
+        val debugLogging = booleanPreferencesKey("debug_logging")
+        val turnedOn = stringSetPreferencesKey("apps_turned_on")
+        val turnedOff = stringSetPreferencesKey("apps_turned_off")
+        val seen = stringSetPreferencesKey("apps_seen")
+    }
+
+    val enabled: Flow<Boolean> = store.data.map { it[Keys.enabled] ?: true }.distinctUntilChanged()
+    val debugLogging: Flow<Boolean> = store.data.map { it[Keys.debugLogging] ?: false }.distinctUntilChanged()
+    val rules: Flow<AppRules> =
+        store.data
+            .map { AppRules(it[Keys.turnedOn].orEmpty(), it[Keys.turnedOff].orEmpty()) }
+            .distinctUntilChanged()
+
+    /** Packages that owned a media session at least once. */
+    val seenPackages: Flow<Set<String>> = store.data.map { it[Keys.seen].orEmpty() }.distinctUntilChanged()
+
+    suspend fun setEnabled(value: Boolean) {
+        store.edit { it[Keys.enabled] = value }
+    }
+
+    suspend fun setDebugLogging(value: Boolean) {
+        store.edit { it[Keys.debugLogging] = value }
+    }
+
+    suspend fun setAppEnabled(
+        packageName: String,
+        value: Boolean,
+    ) {
+        store.edit {
+            val on = it[Keys.turnedOn].orEmpty()
+            val off = it[Keys.turnedOff].orEmpty()
+            // Only the choice that differs from the default is stored.
+            if (NativeApps.isNative(packageName)) {
+                it[Keys.turnedOn] = if (value) on + packageName else on - packageName
+                it[Keys.turnedOff] = off - packageName
+            } else {
+                it[Keys.turnedOff] = if (value) off - packageName else off + packageName
+                it[Keys.turnedOn] = on - packageName
+            }
+        }
+    }
+
+    suspend fun markSeen(packages: Collection<String>) {
+        store.edit {
+            val seen = it[Keys.seen].orEmpty()
+            if (!seen.containsAll(packages)) it[Keys.seen] = seen + packages
+        }
+    }
+}

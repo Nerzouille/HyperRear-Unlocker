@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (c) 2026 Nerzouille -->
+<resources>
+    <string name="app_name">HyperRear</string>
+
+    <!-- Rear card and its notification -->
+    <string name="action_previous">Previous</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_next">Next</string>
+    <string name="channel_name">Rear screen card</string>
+    <string name="channel_description">Keeps the Now playing card on the rear screen. It must stay posted for the card to stay.</string>
+    <string name="unknown_title">Now playing</string>
+    <string name="listener_label">HyperRear media listener</string>
+
+    <!-- Home -->
+    <string name="home_enable">Show the rear card</string>
+    <string name="home_enable_summary">Now playing card for media apps on the rear screen</string>
+    <string name="home_section_setup">Setup</string>
+    <string name="home_section_status">Status</string>
+    <string name="home_section_more">More</string>
+    <string name="status_access_title">Notification access</string>
+    <string name="status_access_on">Granted: HyperRear can see media sessions</string>
+    <string name="status_access_off">Needed to read what is playing. Tap to grant.</string>
+    <string name="status_restricted_title">Access greyed out?</string>
+    <string name="status_restricted_summary">Apps installed outside a store need \"Allow restricted settings\": open App info, tap ⋮ at the top right, allow, then come back.</string>
+    <string name="status_notif_title">Notifications</string>
+    <string name="status_notif_on">Allowed: the card can be posted</string>
+    <string name="status_notif_off">Needed to post the card. Tap to allow.</string>
+    <string name="status_autostart_title">Autostart</string>
+    <string name="status_autostart_on">Allowed: the card comes back after a restart</string>
+    <string name="status_autostart_off">Needed, or HyperOS stops the card after a while or a restart. Tap, then turn on HyperRear in the list.</string>
+    <string name="status_autostart_unknown">Allow it, or HyperOS stops the card after a while or a restart. Tap, then check HyperRear in the list.</string>
+    <string name="status_battery_title">Battery optimisation</string>
+    <string name="status_battery_on">Off for HyperRear. If the card still disappears, set Battery saver to No restrictions in App info.</string>
+    <string name="status_battery_off">Needed, or HyperOS stops the card in the background. Tap to turn it off for HyperRear.</string>
+    <string name="status_focus_title">Xiaomi focus notifications</string>
+    <string name="status_focus_on">Allowed for HyperRear</string>
+    <string name="status_focus_off">Not allowed: the rear card may not be forwarded</string>
+    <string name="status_focus_unknown">Could not be checked on this system</string>
+    <string name="status_card_title">Rear card</string>
+    <string name="status_card_off">Off</string>
+    <string name="status_card_waiting">Waiting for the listener to connect</string>
+    <string name="status_card_stuck">Not connected. Tap, turn HyperRear\'s notification access off, then on again.</string>
+    <string name="status_card_idle">No media playing</string>
+    <string name="status_card_active">Card active for %1$s</string>
+    <string name="status_card_native">%1$s uses Xiaomi\'s native card</string>
+    <string name="status_card_disabled">Turned off for %1$s</string>
+    <string name="home_apps">Apps</string>
+    <string name="home_apps_summary">Choose which media apps get the card</string>
+    <string name="home_about">About</string>
+
+    <!-- Apps -->
+    <string name="apps_title">Apps</string>
+    <string name="apps_search">Search apps</string>
+    <string name="apps_native_tag">Xiaomi native card</string>
+    <string name="apps_empty">No media apps found yet. Apps also appear here once they play something.</string>
+    <string name="apps_clear_search">Clear search</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_version">Version</string>
+    <string name="about_source">Source code</string>
+    <string name="about_source_url">https://github.com/Nerzouille/HyperRear-Unlocker</string>
+    <string name="about_license">License</string>
+    <string name="about_license_summary">MIT</string>
+    <string name="about_credits">Icons</string>
+    <string name="about_credits_summary">Material Symbols by Google, Apache License 2.0</string>
+    <string name="about_debug">Debug logging</string>
+    <string name="about_debug_summary">Writes details to logcat under the tag HyperRear</string>
+    <string name="about_device">Made for the Xiaomi rear screen</string>
+    <string name="about_device_summary">Uses private HyperOS behaviour that may change with system updates</string>
+
+    <string name="navigate_back">Back</string>
+</resources>

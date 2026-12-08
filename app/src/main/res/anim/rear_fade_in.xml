@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (c) 2026 Nerzouille -->
+<!-- Rear card: the incoming ViewFlipper frame fades in from the start of each 2.5 s step. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="2000"
+    android:fromAlpha="0.0"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:toAlpha="1.0" />

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (c) 2026 Nerzouille -->
+<!-- Rear card: the outgoing frame starts fading 1 s later and is gone when the step ends. Fading both frames
+     together from the start dims the card to ~75% halfway and reads as pulsing; with the offset it stays above ~90%. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="1500"
+    android:fromAlpha="1.0"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:startOffset="1000"
+    android:toAlpha="0.0" />

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (c) 2026 Nerzouille -->
+<!-- Rear card for AOD (miui.rear.rvAOD): static first background frame (no flipper, to save power), no controls,
+     content centered and gliding in from the left. Same cutout inset, IDs and fully qualified view tags as rear_card. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rear_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <android.widget.ImageView
+        android:id="@+id/rear_background_0"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="105dp"
+        android:gravity="center"
+        android:layoutAnimation="@anim/rear_layout_slide_to_center"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
+
+        <android.widget.ImageView
+            android:id="@+id/rear_cover"
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+
+        <android.widget.TextView
+            android:id="@+id/rear_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:shadowColor="#80000000"
+            android:shadowDy="1"
+            android:shadowRadius="8"
+            android:singleLine="true"
+            android:textColor="#FFFFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <android.widget.TextView
+            android:id="@+id/rear_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:shadowColor="#80000000"
+            android:shadowDy="1"
+            android:shadowRadius="8"
+            android:singleLine="true"
+            android:textColor="#A6FFFFFF"
+            android:textSize="14sp" />
+    </LinearLayout>
+</FrameLayout>

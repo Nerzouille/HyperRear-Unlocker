@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (c) 2026 Nerzouille -->
+<!-- Deep tinted base with a glow rising from the bottom, like the rear card. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:centerY="1.0"
+        android:endColor="#FF160F26"
+        android:gradientRadius="90dp"
+        android:startColor="#FF7A4FD6"
+        android:type="radial" />
+</shape>

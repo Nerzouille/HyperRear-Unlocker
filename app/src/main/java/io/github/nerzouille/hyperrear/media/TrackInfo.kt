@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Nerzouille
+
+package io.github.nerzouille.hyperrear.media
+
+import android.graphics.Bitmap
+import android.media.MediaMetadata
+import android.media.session.PlaybackState
+import android.net.Uri
+
+/** The parts of a session's metadata the card uses, with fallbacks for apps that leave fields empty. */
+data class TrackInfo(
+    /** Identifies the track within its app: MEDIA_ID, else title, artist and album. */
+    val id: String,
+    val title: String,
+    val artist: String?,
+    val artUri: Uri?,
+) {
+    companion object {
+        fun from(
+            metadata: MediaMetadata,
+            appLabel: String,
+        ): TrackInfo {
+            fun text(key: String): String? = metadata.getText(key)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+
+            val title = text(MediaMetadata.METADATA_KEY_TITLE) ?: text(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
+            val artist =
+                text(MediaMetadata.METADATA_KEY_ARTIST)
+                    ?: text(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
+                    ?: text(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
+            val album = text(MediaMetadata.METADATA_KEY_ALBUM)
+            val id = text(MediaMetadata.METADATA_KEY_MEDIA_ID) ?: "t:$title|$artist|$album"
+            val uri =
+                sequenceOf(
+                    MediaMetadata.METADATA_KEY_ART_URI,
+                    MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+                    MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,
+                ).firstNotNullOfOrNull { key -> metadata.getString(key)?.takeIf { it.isNotBlank() } }
+                    ?.let(Uri::parse)
+            // An app that sends no title still gets its name on the card; a missing artist hides the second line.
+            return TrackInfo(id, title ?: appLabel, artist, uri)
+        }
+
+        fun bitmap(metadata: MediaMetadata): Bitmap? =
+            metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+
+        /**
+         * Buffering counts as playing, like the system media controls: a track change then keeps the pause button
+         * and doesn't post a paused card in between.
+         */
+        fun isPlaying(state: PlaybackState?): Boolean =
+            when (state?.state) {
+                PlaybackState.STATE_PLAYING,
+                PlaybackState.STATE_BUFFERING,
+                PlaybackState.STATE_FAST_FORWARDING,
+                PlaybackState.STATE_REWINDING,
+                -> true
+
+                else -> false
+            }
+
+        /** A session worth a card: it has metadata and isn't stopped, errored or empty. */
+        fun isShowable(
+            metadata: MediaMetadata?,
+            state: PlaybackState?,
+        ): Boolean =
+            metadata != null &&
+                when (state?.state) {
+                    null, PlaybackState.STATE_NONE, PlaybackState.STATE_STOPPED, PlaybackState.STATE_ERROR -> false
+                    else -> true
+                }
+    }
+}

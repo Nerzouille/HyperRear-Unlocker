@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (c) 2026 Nerzouille -->
+<!-- Rear card (miui.rear.rv), shown while the rear screen is on.
+     The rear display is 976x596 px at density 2.8125 (347x212 dp); its left 105 dp sit behind the camera cutout,
+     so the content starts to its right while the background fills the whole card.
+     subscreencenter inflates through AppCompat, which swaps short-named ImageView/TextView for AppCompat
+     subclasses that RemoteViews rejects: framework views must use fully qualified tags.
+     Every post is a fresh inflate, so the flipper restarts and the content has no layout animation. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rear_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <!-- Pre-rendered frames on a closed loop of glow positions; the overlapping crossfades make them drift. -->
+    <android.widget.ViewFlipper
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:animateFirstView="false"
+        android:autoStart="true"
+        android:flipInterval="2500"
+        android:inAnimation="@anim/rear_fade_in"
+        android:outAnimation="@anim/rear_fade_out">
+
+        <android.widget.ImageView
+            android:id="@+id/rear_background_0"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <android.widget.ImageView
+            android:id="@+id/rear_background_1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <android.widget.ImageView
+            android:id="@+id/rear_background_2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <android.widget.ImageView
+            android:id="@+id/rear_background_3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <android.widget.ImageView
+            android:id="@+id/rear_background_4"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+    </android.widget.ViewFlipper>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="105dp"
+        android:gravity="start|center_vertical"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <android.widget.ImageView
+                android:id="@+id/rear_cover"
+                android:layout_width="84dp"
+                android:layout_height="84dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter" />
+
+            <android.widget.TextView
+                android:id="@+id/rear_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:gravity="start"
+                android:shadowColor="#80000000"
+                android:shadowDy="1"
+                android:shadowRadius="8"
+                android:singleLine="true"
+                android:textColor="#FFFFFFFF"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <android.widget.TextView
+                android:id="@+id/rear_artist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="start"
+                android:shadowColor="#80000000"
+                android:shadowDy="1"
+                android:shadowRadius="8"
+                android:singleLine="true"
+                android:textColor="#A6FFFFFF"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- Equal weights spread the buttons; the hidden one of play/pause takes no space. The icons are fixed in
+             XML and toggled by visibility: no image setter may run on these views. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <android.widget.ImageView
+                android:id="@+id/rear_previous"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_previous"
+                android:padding="8dp"
+                android:src="@drawable/ic_rear_previous" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_play"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_play"
+                android:padding="8dp"
+                android:src="@drawable/ic_rear_play" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_pause"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_pause"
+                android:padding="8dp"
+                android:src="@drawable/ic_rear_pause" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_next"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_next"
+                android:padding="8dp"
+                android:src="@drawable/ic_rear_next" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
