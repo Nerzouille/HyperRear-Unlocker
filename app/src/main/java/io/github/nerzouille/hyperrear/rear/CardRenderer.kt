@@ -88,7 +88,7 @@ object CardRenderer {
     private const val ACTION_PLAY_PAUSE = "miui.rear.action_play_pause"
     private const val ACTION_NEXT = "miui.rear.action_next"
 
-    // Off fills every flipper frame with the first one: one bitmap, parcelled once, and nothing visibly moves.
+    // Off shows frame 0 still (flipper GONE) even while playing; a paused card is always still.
     private const val MOVING_BACKGROUND = true
 
     // Bitmaps stay at or under 256 px: the RemoteViews travel app -> system_server -> SystemUI -> subscreencenter.
@@ -203,20 +203,23 @@ object CardRenderer {
         val source = (content.cover ?: placeholder(context))?.let(::software)
         val roundedCover = source?.let(::roundedCover)
         val colors = source?.let(::cardColors)
+        // Only a playing card moves: a running flipper keeps the rear screen redrawing at the display's rate.
+        val moving = MOVING_BACKGROUND && content.playing
         val backgrounds =
             colors?.let {
-                if (MOVING_BACKGROUND) {
-                    frames.map { frame -> background(it, frame) }
-                } else {
-                    val still = background(it, frames.first())
-                    List(frames.size) { still }
-                }
+                if (moving) frames.map { frame -> background(it, frame) } else listOf(background(it, frames.first()))
             }
 
         val views =
             RemoteViews(context.packageName, R.layout.rear_card).apply {
                 bindTrack(content, roundedCover)
-                backgroundIds.forEachIndexed { index, id -> setBitmapOrHide(id, backgrounds?.get(index)) }
+                if (moving) {
+                    backgroundIds.forEachIndexed { index, id -> setBitmapOrHide(id, backgrounds?.get(index)) }
+                } else {
+                    // The flipper's frames stay empty: GONE, it draws nothing and its flips trigger no frames.
+                    setViewVisibility(R.id.rear_flipper, View.GONE)
+                    setBitmapOrHide(R.id.rear_background_still, backgrounds?.first())
+                }
                 // Static icons toggled by visibility: no image setter may run on the button views. A button the
                 // session doesn't advertise is INVISIBLE, not GONE, so the others keep their place in the row.
                 val buttons = content.buttons

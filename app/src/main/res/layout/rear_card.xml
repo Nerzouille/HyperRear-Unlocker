@@ -13,8 +13,19 @@
     android:layout_height="match_parent"
     android:background="#FF000000">
 
+    <!-- Paused card: frame 0, still. A running flipper makes subscreencenter redraw the whole rear screen at the
+         display's rate (~120 fps, ~30% of a core), so the flipper is GONE while nothing plays. -->
+    <android.widget.ImageView
+        android:id="@+id/rear_background_still"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
     <!-- Pre-rendered frames on a closed loop of glow positions; the overlapping crossfades make them drift. -->
     <android.widget.ViewFlipper
+        android:id="@+id/rear_flipper"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:animateFirstView="false"

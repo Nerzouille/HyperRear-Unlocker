@@ -112,9 +112,11 @@ can't change after creation, so a different importance needs a new channel ID.
   - Cover: 240×240 px ARGB_8888 = 230 400 B (84 dp at density 2.8125), rounded corners cut into the bitmap
     (radius 34 px) because RemoteViews can't clip.
   - Background frames: 128×78 px = 39 936 B each, 5 frames = 199 680 B.
-  - `rv` ≈ 430 KB (cover + 5 frames), `rvAOD` ≈ 270 KB (cover + frame 0), `pics` ≈ 230 KB (cover again).
-    Whole notification ≈ 930 KB. Keep `rv` ≲ 500 KB. A single `Bitmap` object reused in several views is
-    parcelled once per RemoteViews.
+  - Playing: `rv` ≈ 430 KB (cover + 5 frames), `rvAOD` ≈ 270 KB (cover + frame 0), `pics` ≈ 230 KB (cover
+    again), whole notification ≈ 930 KB (the `bitmaps=` figure in the debug log is this sum). Paused: `rv` is
+    cover + frame 0 ≈ 270 KB, whole ≈ 770 KB. Keep `rv` ≲ 500 KB. A single `Bitmap` object reused in several
+    views is parcelled once per RemoteViews. The binder transaction itself is only ~13 KB: Android sends the
+    bitmaps out of band in shared memory.
   - Convert `Bitmap.Config.HARDWARE` sources to `ARGB_8888` before drawing or running Palette.
 - **Repost only when the content key changes.** The key is (media id, is playing, cover loaded). Never repost on
   a timer, on seeks or on position updates. While a cover is loading, wait for it (or its failure) before the
@@ -185,8 +187,9 @@ y > 1 is below the bottom edge):
 - Accent: `x = 0.82 + 0.15·cos o`, `y = 1.06 + 0.07·sin o`, `radiusX = 0.45·(1 + 0.18·cos(o + π/2))`,
   `radiusY = 0.52·(1 + 0.15·sin o)`.
 
-Glows grow as they sink, so their top edge stays out of the top ~45% of the card. A `MOVING_BACKGROUND = false`
-switch fills all five frames with frame 0 (one bitmap, parcelled once).
+Glows grow as they sink, so their top edge stays out of the top ~45% of the card. Only a playing card moves: a
+paused card shows frame 0 still (see Layout `rv`). A `MOVING_BACKGROUND = false` switch makes the playing card
+still too.
 
 ### Timing
 
@@ -200,7 +203,11 @@ switch fills all five frames with frame 0 (one bitmap, parcelled once).
 ### Layout `rv` (screen on)
 
 - Root `FrameLayout`, black background, click → open the source app.
-- `ViewFlipper` with 5 `ImageView` (`centerCrop`, match parent) for the frames.
+- `ViewFlipper` (`rear_flipper`) with 5 `ImageView` (`centerCrop`, match parent) for the frames, while playing.
+- Paused: the flipper is `GONE` and `rear_background_still` (an `ImageView` before it, `GONE` by default) shows
+  frame 0. Only `setViewVisibility` / `setImageViewBitmap` are used: never call `ViewFlipper` methods through
+  RemoteViews (an unsupported setter crashes subscreencenter in a loop). Reason: a running flipper keeps
+  subscreencenter redrawing the whole rear window at the display rate (see Performance).
 - Content `LinearLayout` vertical, `marginStart 105dp`, gravity start|center_vertical, padding 16dp
   start/end, 6dp top/bottom:
   - Cover `ImageView` 84×84 dp, `fitCenter`.
@@ -290,6 +297,31 @@ jp.linecorp.linemusic.android
 - `com.music.service` (group 7) has no business attribute; `com.changba` appears only as an `<app_card_intent>`
   (action `com.changba.backscreen.action.VIEW`), not as an `<app>`. Neither is excluded.
 - CN and global registries differ only in `com.xiaomi.aicr` (group 6 in CN, no group in global).
+
+## Performance (audit 2026-12-09, release build, rear screen on unless noted)
+
+The cost is in subscreencenter, not in HyperRear. Measured with `dumpsys gfxinfo` frame counts and
+`/proc/<pid>/stat` over 20 s, plus a 10 s perfetto trace (`trace_processor_shell` on the host).
+
+| Rear screen shows | subscreencenter | CPU (one core) |
+|---|---|---|
+| No card | 0 fps | 0% |
+| Our card, playing (flipper) | 121 fps | 31% |
+| Xiaomi's native Mi Music card, playing | 124 fps | 34% |
+| Our card, paused (still frame 0) | 0 fps | 0% |
+| Native card, paused | 0 fps | 0% |
+| Our card playing, rear screen off/doze | 0 fps | 0% |
+| Our card playing, panel swiped to another page | 0 fps | 0% |
+| Our card, paused, **before** the still background | ~118 fps | ~25–32% |
+
+- The trace shows a full 976×596 redraw every frame (RenderThread ~31% + GPU): the flipper's alpha fades
+  overlap, so something always animates. Verdict: playing costs the same as Xiaomi's native card; paused and
+  screen-off cost nothing.
+- HyperRear itself: ~0.1% of a core while idle (0.23 s CPU in 5 min), 5–18 ms render CPU per post, about
+  0.17 s from a state change to the post (150 ms coalescing included), one post per play/pause, ~34 MB PSS
+  with its UI loaded, no alarms, jobs or wakelocks of its own.
+- Developer options "Stay awake" (`stay_on_while_plugged_in`) keeps the rear screen on while plugged in: turn
+  it off for realistic measurements. The rear screen times out after ~3 min on its own.
 
 ## Known limits
 
