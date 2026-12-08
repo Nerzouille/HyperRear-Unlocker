@@ -32,6 +32,7 @@ class SessionTracker(
     private class Entry(
         val controller: MediaController,
         var lastActive: Long,
+        var playing: Boolean,
     ) {
         lateinit var callback: MediaController.Callback
     }
@@ -57,6 +58,20 @@ class SessionTracker(
             )?.controller
         }
 
+    private var trackedPackage: String? = null
+
+    /** Every change goes through here; with debug logging on, a change of tracked session is logged. */
+    private fun changed() {
+        if (Log.enabled) {
+            val tracked = selected?.packageName
+            if (tracked != trackedPackage) {
+                trackedPackage = tracked
+                Log.d { "Tracking $tracked" }
+            }
+        }
+        onChange()
+    }
+
     // Remote sessions report REMOTE playback with their own volume (KDE Connect: volumeType=REMOTE, max 100).
     private fun isRemote(controller: MediaController): Boolean =
         controller.playbackInfo.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
@@ -81,7 +96,7 @@ class SessionTracker(
         controllers.forEachIndexed { index, controller ->
             if (controller.sessionToken in entries) return@forEachIndexed
             val lastActive = if (TrackInfo.isPlaying(controller.playbackState)) now else now - controllers.size + index - 1_000
-            val entry = Entry(controller, lastActive)
+            val entry = Entry(controller, lastActive, TrackInfo.isPlaying(controller.playbackState))
             entry.callback = callbackFor(entry)
             controller.registerCallback(entry.callback, handler)
             entries[controller.sessionToken] = entry
@@ -92,7 +107,7 @@ class SessionTracker(
             }
         }
         onSessionsChanged(entries.values.mapTo(HashSet()) { it.controller.packageName })
-        onChange()
+        changed()
     }
 
     private fun remove(token: MediaSession.Token) {
@@ -102,18 +117,22 @@ class SessionTracker(
     private fun callbackFor(entry: Entry) =
         object : MediaController.Callback() {
             override fun onPlaybackStateChanged(state: PlaybackState?) {
-                if (TrackInfo.isPlaying(state)) entry.lastActive = SystemClock.elapsedRealtime()
-                onChange()
+                // Starting and stopping both count as activity: a session just paused (from the card or the app)
+                // stays the most recent one, and the card doesn't jump to an app that played earlier.
+                val playing = TrackInfo.isPlaying(state)
+                if (playing || entry.playing) entry.lastActive = SystemClock.elapsedRealtime()
+                entry.playing = playing
+                changed()
             }
 
-            override fun onMetadataChanged(metadata: MediaMetadata?) = onChange()
+            override fun onMetadataChanged(metadata: MediaMetadata?) = changed()
 
             // A session can switch between local and remote playback (casting starts or stops).
-            override fun onAudioInfoChanged(info: MediaController.PlaybackInfo) = onChange()
+            override fun onAudioInfoChanged(info: MediaController.PlaybackInfo) = changed()
 
             override fun onSessionDestroyed() {
                 remove(entry.controller.sessionToken)
-                onChange()
+                changed()
             }
         }
 }
