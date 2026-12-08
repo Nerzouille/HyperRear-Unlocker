@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (c) 2026 Nerzouille -->
+<!-- HyperRear app icon, master design. 108x108 = Android adaptive icon (the launcher masks the central 72x72 and
+     keeps 66x66 safe). The circles are drawn at full size (x 21..87) and scaled to 78% around the centre, so the glyph
+     spans x 28.3..79.7, y 36.8..71.2.
+     The circles are blended with each other only (isolated group), as the foreground layer is drawn apart from the
+     background on Android. The app's vector drawables approximate the screen blend: see
+     app/src/main/res/drawable/ic_launcher_foreground.xml. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF6FB5"/>
+      <stop offset="1" stop-color="#7B4DFF"/>
+    </linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0" stop-color="#9BF5D6"/>
+      <stop offset="1" stop-color="#4FB8F0"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" fill="#08080B"/>
+  <!-- The glyph at 78% around the centre (54, 54), as in the vector drawables. -->
+  <g transform="translate(54 54) scale(0.78) translate(-54 -54)" style="isolation:isolate">
+    <circle cx="43" cy="54" r="22" fill="url(#a)"/>
+    <circle cx="65" cy="54" r="22" fill="url(#b)" style="mix-blend-mode:screen"/>
+  </g>
+</svg>

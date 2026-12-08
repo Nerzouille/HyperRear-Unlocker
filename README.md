@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" width="128" height="128" alt="HyperRear icon"></p>
+
 <h1 align="center">HyperRear</h1>
 
 A "Now playing" card on the rear screen of the **Xiaomi 18 Pro Max**, for **any media app**: music, podcasts or

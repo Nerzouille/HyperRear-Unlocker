@@ -3,12 +3,24 @@
 
 package io.github.nerzouille.hyperrear.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nerzouille.hyperrear.BuildConfig
 import io.github.nerzouille.hyperrear.HyperRearApp
@@ -27,6 +39,7 @@ fun AboutScreen(onBack: () -> Unit) {
     val sourceUrl = stringResource(R.string.about_source_url)
 
     SettingsScaffold(title = stringResource(R.string.about_title), onBack = onBack) {
+        item(key = "icon") { AppIcon() }
         item(key = "version") {
             SettingsItem(
                 title = stringResource(R.string.about_version),
@@ -81,3 +94,23 @@ fun AboutScreen(onBack: () -> Unit) {
         }
     }
 }
+
+/**
+ * The launcher icon, centred above the version. Taken from the package manager rather than painterResource, which
+ * can't draw an adaptive icon: this way it also gets the device's icon shape, as on the home screen.
+ */
+@Composable
+private fun AppIcon() {
+    val context = LocalContext.current
+    val sizePx = with(LocalDensity.current) { APP_ICON_SIZE.roundToPx() }
+    val icon =
+        remember(sizePx) {
+            context.packageManager.getApplicationIcon(context.applicationInfo).toBitmap(sizePx, sizePx).asImageBitmap()
+        }
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
+        // Decorative: the app's name is already the screen's context.
+        Image(icon, contentDescription = null, modifier = Modifier.size(APP_ICON_SIZE))
+    }
+}
+
+private val APP_ICON_SIZE = 56.dp

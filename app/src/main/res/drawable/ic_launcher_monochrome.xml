@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (c) 2026 Nerzouille -->
+<!-- Themed (monochrome) icon: circle A filled; circle B minus circle A grown by 4 units (r 26), so a 4-unit gap is
+     cut where they meet. The system tints the single colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- The whole glyph at 78% around the centre: the design's full size read too big under the launcher mask. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.78"
+        android:scaleY="0.78">
+
+        <!-- Circle A: cx 43, cy 54, r 22. -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M21,54a22,22 0,1 1,44 0a22,22 0,1 1,-44 0z" />
+
+        <!-- Circle B (cx 65, r 22) minus the circle (cx 43, r 26). They cross at (58.364, 33.025) and (58.364, 74.975):
+             the major arc of B round the right, then the r 26 arc back up. -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M58.364,33.025A22,22 0,1 1,58.364 74.975A26,26 0,0 0,58.364 33.025z" />
+    </group>
+</vector>

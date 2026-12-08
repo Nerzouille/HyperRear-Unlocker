@@ -1,21 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: MIT
-     Copyright (c) 2026 Nerzouille
-     Glyph from Material Symbols Rounded (Apache-2.0, Google), 48 dp centered in the 108 dp adaptive icon. -->
+     Copyright (c) 2026 Nerzouille -->
+<!-- Adaptive icon foreground: two overlapping circles. Master design: docs/icon.svg, where circle B is blended with
+     "screen". Vector drawables have no blend modes, so the overlap (the lens between the two intersection points
+     (54, 34.947) and (54, 73.053), before scaling) is drawn on top as its own path. Its two-stop gradient is a least-squares fit of
+     the screen blend of both circle gradients over the lens: worst error 2.4/255 per channel.
+     Gradients are in viewport units: the SVG's objectBoundingBox x1/y1/x2/y2 mapped onto each circle's box. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- The whole glyph at 78% around the centre: the design's full size read too big under the launcher mask. -->
     <group
-        android:scaleX="0.05"
-        android:scaleY="0.05"
-        android:translateX="30"
-        android:translateY="30">
-        <group android:translateY="960">
-            <path
-                android:fillColor="#FFFFFFFF"
-                android:pathData="M287-167q-47-47-47-113t47-113q47-47 113-47 23 0 42.5 5.5T480-418v-382q0-17 11.5-28.5T520-840h160q17 0 28.5 11.5T720-800v80q0 17-11.5 28.5T680-680H560v400q0 66-47 113t-113 47q-66 0-113-47Z" />
-        </group>
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.78"
+        android:scaleY="0.78">
+
+        <!-- Circle A: cx 43, cy 54, r 22; box (21,32)-(65,76), gradient (0,0) -> (1,1). -->
+        <path android:pathData="M21,54a22,22 0,1 1,44 0a22,22 0,1 1,-44 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="65"
+                    android:endY="76"
+                    android:startX="21"
+                    android:startY="32"
+                    android:type="linear">
+                    <item android:color="#FFFF6FB5" android:offset="0" />
+                    <item android:color="#FF7B4DFF" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Circle B: cx 65, cy 54, r 22; box (43,32)-(87,76), gradient (0,0) -> (1,0.4). -->
+        <path android:pathData="M43,54a22,22 0,1 1,44 0a22,22 0,1 1,-44 0z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="87"
+                    android:endY="49.6"
+                    android:startX="43"
+                    android:startY="32"
+                    android:type="linear">
+                    <item android:color="#FF9BF5D6" android:offset="0" />
+                    <item android:color="#FF4FB8F0" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Overlap: arc of A on the right, then arc of B on the left. -->
+        <path android:pathData="M54,34.947A22,22 0,0 1,54 73.053A22,22 0,0 1,54 34.947z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="64.71"
+                    android:endY="60.96"
+                    android:startX="43.29"
+                    android:startY="47.04"
+                    android:type="linear">
+                    <item android:color="#FFE9F3F9" android:offset="0" />
+                    <item android:color="#FFC0DFFE" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
     </group>
 </vector>
