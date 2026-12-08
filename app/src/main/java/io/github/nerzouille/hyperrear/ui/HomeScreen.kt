@@ -56,10 +56,8 @@ fun HomeScreen(
     val hasAutostartSettings = remember { SystemChecks.hasAutostartSettings(context) }
     val autostart = remember(resumes) { SystemChecks.autostartAllowed(context) }
     var focus by remember { mutableStateOf<Boolean?>(null) }
-    var focusChecked by remember { mutableStateOf(false) }
     LaunchedEffect(resumes) {
         focus = withContext(Dispatchers.IO) { SystemChecks.canShowFocus(context) }
-        focusChecked = true
         // Access granted but the system hasn't bound the listener yet (or dropped it): ask again.
         if (access && RearState.status.value == CardStatus.Disconnected) SystemChecks.requestRebind(context)
     }
@@ -96,7 +94,8 @@ fun HomeScreen(
                 add("notifications")
                 if (hasAutostartSettings) add("autostart")
                 add("battery")
-                add("focus")
+                // Only a possible cause, not a required step: shown when HyperOS answers that it's off.
+                if (focus == false) add("focus")
             }
 
         fun setupShape(key: String) = groupShape(setupKeys.indexOf(key), setupKeys.size)
@@ -178,31 +177,15 @@ fun HomeScreen(
                 onClick = { SystemChecks.openBatterySettings(context, ask = !batteryFree) },
             )
         }
-        item(key = "focus") {
-            SettingsItem(
-                title = stringResource(R.string.status_focus_title),
-                summary =
-                    stringResource(
-                        when {
-                            !focusChecked || focus == null -> R.string.status_focus_unknown
-                            focus == true -> R.string.status_focus_on
-                            else -> R.string.status_focus_off
-                        },
-                    ),
-                icon =
-                    when (focus) {
-                        true -> R.drawable.ic_check_circle
-                        false -> R.drawable.ic_error
-                        null -> R.drawable.ic_info
-                    },
-                iconTint =
-                    when (focus) {
-                        true -> good
-                        false -> bad
-                        null -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                shape = setupShape("focus"),
-            )
+        if (focus == false) {
+            item(key = "focus") {
+                SettingsItem(
+                    title = stringResource(R.string.status_focus_title),
+                    summary = stringResource(R.string.status_focus_off),
+                    icon = R.drawable.ic_info,
+                    shape = setupShape("focus"),
+                )
+            }
         }
 
         sectionTitle(context.getString(R.string.home_section_status))

@@ -36,9 +36,7 @@
     <string name="status_battery_on">Off for HyperRear. If the card still disappears, set Battery saver to No restrictions in App info.</string>
     <string name="status_battery_off">Needed, or HyperOS stops the card in the background. Tap to turn it off for HyperRear.</string>
     <string name="status_focus_title">Xiaomi focus notifications</string>
-    <string name="status_focus_on">Allowed for HyperRear</string>
-    <string name="status_focus_off">Not allowed: the rear card may not be forwarded</string>
-    <string name="status_focus_unknown">Could not be checked on this system</string>
+    <string name="status_focus_off">Xiaomi focus notifications are off for HyperRear; this may stop the card.</string>
     <string name="status_card_title">Rear card</string>
     <string name="status_card_off">Off</string>
     <string name="status_card_waiting">Waiting for the listener to connect</string>
