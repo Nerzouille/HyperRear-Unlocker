@@ -17,6 +17,8 @@ permissions.**
   behind the card.
 - **Always-on display:** a calmer centred variant with no buttons and a still background while the rear screen is
   in AOD.
+- **Works with KDE Connect:** control your computer's player from the rear screen. A phone app that is playing
+  takes the card first.
 - **Leaves Xiaomi's own card alone:** the 20 players Xiaomi already supports (Spotify, YouTube Music, QQ Music…)
   are skipped by default so they keep the native card; every app can be turned on or off in **Apps**.
 - **Missing artwork or titles:** falls back to the app's own notification picture, then a neutral cover; an app
@@ -37,7 +39,8 @@ A one-person hobby project, built for my own phone and shared as-is.
 
 ## Install
 
-1. Install the APK and open HyperRear.
+1. Download `HyperRear-<version>.apk` from [GitHub Releases](https://github.com/Nerzouille/HyperRear-Unlocker/releases),
+   check its SHA-256 against the release notes, install it and open HyperRear.
 2. Fix every red row on its Home screen:
    - **Notification access:** lets HyperRear see what is playing. If the switch is greyed out (app installed from
      a file rather than a store), open App info, tap ⋮ at the top right, choose **Allow restricted settings**,
@@ -64,7 +67,11 @@ Requirements: JDK 21 and the Android SDK (platform 37.2).
 git clone https://github.com/Nerzouille/HyperRear-Unlocker.git
 cd HyperRear-Unlocker
 ./gradlew assembleDebug              # app/build/outputs/apk/debug/
+./gradlew assembleRelease            # app/build/outputs/apk/release/
 ```
+
+The release APK is signed only if a `keystore.properties` file (git-ignored) sits at the project root, with
+`storeFile`, `storePassword`, `keyAlias` and `keyPassword`; without it the release APK is unsigned.
 
 ## Credits
 
