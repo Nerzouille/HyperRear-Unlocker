@@ -1,0 +1,331 @@
+# HyperRear: agent brief
+
+This file is the whole context. No earlier conversation is available to you; everything learned so far is written here.
+
+## Goal
+
+HyperRear is a standalone Android app that shows a custom "Now playing" card on the rear screen of the
+**Xiaomi 18 Pro Max** (model M154FF, codename `madrid`, **HyperOS 4.0 CN**, `ro.miui.region=CN`, **Android 17**).
+
+- It works for **any media app** (any active `MediaSession`), not only one player.
+- **No root**, no Shizuku, no Xposed. Plain app permissions only.
+- It must **not cover Xiaomi's rear launcher**: the card lives inside Xiaomi's own rear-screen UI as one of its
+  cards, it is not an overlay window or an activity on the rear display.
+- By default it skips apps that Xiaomi's native rear music card already supports (list below), so those keep
+  the native card.
+
+## Repository state
+
+- Android app, Gradle (Kotlin DSL), one module `app`, package `io.github.nerzouille.hyperrear` (debug builds add
+  `.debug`). Versions are in `gradle/libs.versions.toml`; compileSdk 37.2 (Compose 1.13 needs ≥ 37.1), minSdk 36,
+  targetSdk 37, JDK 21 through toolchains (Kotlin and lint; foojay resolver in `settings.gradle.kts`), so the build
+  works whatever JDK (17+) runs Gradle.
+- Layout: `media/` (notification listener, session tracking, metadata), `rear/` (card renderer, poster, rear display,
+  card buttons), `data/` (DataStore settings, native-app list), `ui/` (Compose screens).
+- Every source file carries `// SPDX-License-Identifier: MIT` + `// Copyright (c) 2026 Nerzouille` (XML: same in a
+  comment). Icons are Material Symbols Rounded (Apache-2.0) converted to vector drawables.
+- Release: R8 + resource shrinking (~2.6 MB). `-PsignReleaseWithDebugKey` signs it with the debug key for local
+  tests only.
+- The original experiment sources (`handoff/`) were ported and deleted; the rules below are what was learned.
+
+## How it works
+
+The rear screen is drawn by the system app **`com.xiaomi.subscreencenter`** (APK at
+`/product/app/subscreencenter/subscreencenter.apk`). It renders a notification as a custom card when the
+notification carries Xiaomi's `miui.rear.*` extras.
+
+### Path
+
+1. The app posts an ordinary notification with the extras below.
+2. **SystemUI** (MiuiSystemUI) forwards it to subscreencenter's `SubScreenService` (binder
+   `postNotification`). It did forward ours. What SystemUI checks before forwarding was not decompiled; one
+   hypothesis is that it requires the app to be allowed to post focus notifications. The app can ask about
+   itself (the provider only answers for the calling package; `adb shell` is refused):
+   `contentResolver.call("content://miui.statusbar.notification.public", "canShowFocus", null, Bundle{ "package" = ownPackage })` → `getBoolean("canShowFocus")`. It returned true for the experiment app.
+3. **subscreencenter** reads `business` from `miui.rear.param`, checks it against its app registry, then inflates
+   `miui.rear.rv` as a card (`RemoteViews.apply()`), or `miui.rear.rvAOD` while the rear screen is in AOD.
+
+### The extras (exact)
+
+| Key | Type | Content |
+|---|---|---|
+| `miui.rear.param` | String (JSON) | `{"rear_param_v1":{"business":"live_update_progress"}}` |
+| `miui.rear.rv` | `RemoteViews` | The card shown while the rear screen is on. |
+| `miui.rear.rvAOD` | `RemoteViews` | The card shown while the rear screen is in AOD. If missing, subscreencenter uses `miui.rear.rv`. |
+| `miui.rear.pics` | `Bundle` | `"miui.rear.pic_cover"` → `Icon.createWithBitmap(roundedCover)` |
+| `miui.rear.actions` | `Bundle` | `"miui.rear.action_previous"`, `"miui.rear.action_play_pause"`, `"miui.rear.action_next"` → `Notification.Action` (icon, label, broadcast `PendingIntent`) |
+
+Put them with `NotificationCompat.Builder.addExtras(bundle)`. Clicks on the card's views are wired with
+`RemoteViews.setOnClickPendingIntent` to explicit, non-exported broadcasts handled by the app (the experiment
+used `PendingIntent.getBroadcast(..., FLAG_IMMUTABLE)` with `Intent(action).setPackage(ownPackage)`).
+`pics` and `actions` were always sent alongside; it was never tested whether the card needs them when `rv` is
+present. Keep sending them unless you test that.
+
+### Why `live_update_*` gets past the whitelist
+
+subscreencenter has an app registry, hardcoded as the XML resource `res/xml/sub_screen_app_registry.xml` inside
+its APK (CN builds; international builds use `sub_screen_app_registry_global.xml`). It is parsed once and cached.
+It is on the read-only, verified `/product` partition; there is no Settings key, no cloud config, and the
+per-app switch provider (`SubScreenAppProvider`) is not exported. It cannot be changed without root.
+
+When a notification carries `miui.rear.param`, subscreencenter reads the business (from the `rear_param_v1`
+wrapper if present). For a package not in the registry an explicit business is required, and the whitelist
+check returns false for every business **except those starting with `live_update_`**. So
+`live_update_progress` is accepted for any package. Because `miui.rear.rv` is present, the card is drawn from
+our RemoteViews, not from subscreencenter's built-in Live Update template.
+
+Log lines that confirm acceptance (logcat, subscreencenter's tags start with `SubScreenCenter_` or name the
+class): `postNotification: Package=<pkg>, NotificationId=<id>`, `Found business in rear.paramV1:
+live_update_progress`, `LiveUpdate business allowed=true`. `No widget path` or `Open business not allowed` mean
+the card was refused. `Unsupported music app … removing widget` after each post is about the native music card,
+not ours, and is harmless.
+
+Adding `miui.rear.param` (or `miui.focus.param`) also takes the notification **off** subscreencenter's plain
+Live Update path, so the plain Live Update card never appears alongside.
+
+### What is not needed
+
+None of Android's Live Update machinery is needed. Tested and confirmed: the card appears from a notification
+with **no** `setRequestPromotedOngoing`, **no** `ProgressStyle`, **no** shade actions, **not** promoted
+(`FLAG_PROMOTED_ONGOING=false`). The `live_update_progress` business plus `miui.rear.rv` is enough.
+
+The experiment posted on an `IMPORTANCE_MIN` channel (`now_playing_live_min`, silent, no vibration) and the card
+still arrived. **HyperOS ignores MIN in the shade**: the notification still shows there. So a MIN channel is not
+required and does not hide anything; choose the importance for the shade's sake only. A channel's importance
+can't change after creation, so a different importance needs a new channel ID.
+
+## Hard rules (each one came from a crash or a visible bug)
+
+- **Fully qualified framework view tags.** subscreencenter inflates through AppCompat, which swaps short-named
+  `ImageView` / `TextView` for `AppCompatImageView` / `AppCompatTextView`. RemoteViews then refuses the
+  setters (`RemoteViews$ActionException: view: androidx.appcompat.widget.AppCompatImageView can't use method
+  with RemoteViews: setImageResource(int)`, same for `setImageBitmap`). Write `<android.widget.ImageView>`,
+  `<android.widget.TextView>`, `<android.widget.ViewFlipper>`. `FrameLayout` and `LinearLayout` are fine short.
+- **subscreencenter is a system app: a crash in it loops.** It restarts and re-reads our notification, crashes
+  again, and the rear screen flashes black. Crashes land in `dumpsys dropbox` under `system_app_crash`, not
+  `data_app_crash`. Test every layout change on the device before adding repost logic.
+- **No image setters on button views.** Play/pause is two static views (`rear_play`, `rear_pause`) with fixed
+  `android:src`, toggled with `setViewVisibility`. Only the cover and background `ImageView`s get
+  `setImageViewBitmap`.
+- **Bitmap budget.** The RemoteViews travel app → system_server → SystemUI → subscreencenter as parcels.
+  - Every bitmap ≤ 256 px on its longest side.
+  - Cover: 240×240 px ARGB_8888 = 230 400 B (84 dp at density 2.8125), rounded corners cut into the bitmap
+    (radius 34 px) because RemoteViews can't clip.
+  - Background frames: 128×78 px = 39 936 B each, 5 frames = 199 680 B.
+  - `rv` ≈ 430 KB (cover + 5 frames), `rvAOD` ≈ 270 KB (cover + frame 0), `pics` ≈ 230 KB (cover again).
+    Whole notification ≈ 930 KB. Keep `rv` ≲ 500 KB. A single `Bitmap` object reused in several views is
+    parcelled once per RemoteViews.
+  - Convert `Bitmap.Config.HARDWARE` sources to `ARGB_8888` before drawing or running Palette.
+- **Repost only when the content key changes.** The key is (media id, is playing, cover loaded). Never repost on
+  a timer, on seeks or on position updates. While a cover is loading, wait for it (or its failure) before the
+  first post of a track. Read `isPlaying` at post time: during a track change the player is briefly not playing
+  while buffering, so a track change can post twice (paused, then playing); that is expected.
+- **Every post is a fresh inflate.** subscreencenter always calls `RemoteViews.apply()` on every post and never
+  `reapply()`. Consequences:
+  - Nothing can be animated from code (no `setFloat`/`setInt` animations, no progress updates in place).
+  - Movement must come from views that animate themselves: a `ViewFlipper` with `autoStart="true"` works, and
+    restarts from its first frame on each post.
+  - A `layoutAnimation` replays on every inflate. That is why `rv` has none and only `rvAOD` has one.
+- **Never drop the extras on a later post of the same notification.** A post without them moves the notification
+  back to the plain Live Update path and the card disappears.
+- **AOD.** When the rear screen enters AOD, subscreencenter (`MainPanel.onAodStateChangedImpl` → `I(true)`)
+  inflates `rvAOD` at that moment with its own fade, about 6 s before the display's state leaves `ON`. Each post
+  during AOD re-inflates `rvAOD` and replays its slide-in, so hold same-track posts while the rear display is
+  off or dozing and post once when it turns on again. A track change still posts immediately. The ~6 s window
+  where the display still reports `ON` can't be caught this way.
+- Swiping the card panel away logs `User manually dismissed SmartAssistant`; later posts update the card but
+  don't reopen the panel (`shouldAutoPopup = false`).
+
+## Rear display facts
+
+- Logical display id 1 (on the test device), **976×596 px**, density **450 dpi = 2.8125** (≈ 347×212 dp).
+- Named exactly like the default display (both come from the local display adapter). Match it as: not
+  `Display.DEFAULT_DISPLAY`, `name == defaultDisplay.name`, `flags and Display.FLAG_PRIVATE == 0`. That excludes
+  virtual displays (scrcpy, mirroring). Track its state with a `DisplayManager.DisplayListener`; treat `ON`/`VR`
+  as active, anything else as off.
+- **Camera cutout on the left:** `DisplayCutout{insets=Rect(296, 0 - 0, 0)}`, bounding rect
+  `Rect(0, 0 - 296, 596)` = 105 dp.
+- **Usable area ≈ 680×596 px** (≈ 242×212 dp) to the right of the cutout. The background fills the whole
+  976×596; content starts at 105 dp.
+- Main display for comparison: 1208×2624, density 480, top cutout.
+
+## Final design (last approved build: keep exactly; the user said the colors are perfect)
+
+### Colors (from the cover, `androidx.palette:palette-ktx:1.0.0`)
+
+HSV throughout. A swatch "has hue" if saturation ≥ 0.15 and 0.12 ≤ value ≤ 0.95.
+
+- **Hue source:** the dominant swatch if it has hue, else the most populated hued swatch. `hue` = its hue. If no
+  swatch has hue, use grey saturation 0.08.
+- **Base:** `HSV(hue, sat(hueSource) clamped to 0.5–0.7, 0.12)`.
+  Painted as a vertical `LinearGradient` from the top (same hue/sat, value × 0.6) to base at 55% of the height,
+  then base below.
+- **Main glow:** among hued swatches within ±25° of `hue`, the most saturated (else the hue source). Color =
+  `HSV(hue, its sat clamped 0.7–0.85, its value clamped 0.7–0.8)`. Peak alpha **0.85**. If no hue at all:
+  `HSV(hue, 0.08, 0.7)`.
+- **Accent glow:** among hued swatches at least 40° from `hue`, the one with the highest
+  population × saturation. Color = `HSV(its hue, its sat × 0.55, 0.85)`. If none: `HSV(hue + 20°, sat(main) ×
+  0.55, 0.85)`. Peak alpha **0.6**.
+- Signed hue distance: `((to - from + 540) % 360) - 180`.
+
+### Glows
+
+- Each glow is a `RadialGradient` circle (radius = radiusY × height), scaled horizontally into an ellipse
+  (radiusX × width). Color stops at 0, 0.3, 0.6, 0.82, 1 with alpha × 1, 0.7, 0.3, 0.08, 0 (approximate Gaussian,
+  no visible edge). `Paint(ANTI_ALIAS | DITHER)`. **No noise layer** (it showed as grain).
+- Draw order: base, main, accent.
+
+### Frames (5 frames on a closed loop, glows moving in opposite directions)
+
+For frame `i` in 0..4, `a = 2π·i/5`, `o = a + π`. Positions are fractions of the card (x of width, y of height;
+y > 1 is below the bottom edge):
+
+- Main: `x = 0.22 + 0.17·cos a`, `y = 1.12 + 0.08·sin a`, `radiusX = 0.70·(1 + 0.18·cos(a + π/2))`,
+  `radiusY = 0.65·(1 + 0.15·sin a)`.
+- Accent: `x = 0.82 + 0.15·cos o`, `y = 1.06 + 0.07·sin o`, `radiusX = 0.45·(1 + 0.18·cos(o + π/2))`,
+  `radiusY = 0.52·(1 + 0.15·sin o)`.
+
+Glows grow as they sink, so their top edge stays out of the top ~45% of the card. A `MOVING_BACKGROUND = false`
+switch fills all five frames with frame 0 (one bitmap, parcelled once).
+
+### Timing
+
+- `ViewFlipper`: `autoStart="true"`, `animateFirstView="false"`, `flipInterval="2500"`.
+- In: alpha 0 → 1, 2000 ms, linear.
+- Out: alpha 1 → 0, 1500 ms, linear, `startOffset` 1000 ms. Fading both together from the start dimmed the card
+  to ~75% mid-crossfade and read as pulsing; with the offset it never drops below ~90%.
+- `rvAOD` only: `layoutAnimation` (delay 0.08 per child) of translate `-30%p` → 0 plus alpha 0 → 1, 600 ms,
+  decelerate. Each item starts about where the left-aligned card had it and glides to the center.
+
+### Layout `rv` (screen on)
+
+- Root `FrameLayout`, black background, click → open the source app.
+- `ViewFlipper` with 5 `ImageView` (`centerCrop`, match parent) for the frames.
+- Content `LinearLayout` vertical, `marginStart 105dp`, gravity start|center_vertical, padding 16dp
+  start/end, 6dp top/bottom:
+  - Cover `ImageView` 84×84 dp, `fitCenter`.
+  - Title `TextView`, 8 dp above, 18 sp bold, `#FFFFFFFF`, single line, ellipsize end.
+  - Artist `TextView`, 14 sp, `#A6FFFFFF`, single line, ellipsize end.
+  - Both texts: shadow `#80000000`, dy 1, radius 8. Cover, title and artist share one left edge.
+  - Button row 6 dp below, horizontal, equal weights: previous (44 dp tall), play and pause (52 dp, one of them
+    `GONE`), next (44 dp); padding 8 dp, white icons, `contentDescription` set.
+
+### Layout `rvAOD` (screen off)
+
+- Same root and IDs for cover, title, artist; one static `ImageView` with frame 0 (no flipper, to save power).
+- Content centered (gravity center), `marginStart 105dp`, padding 12 dp start/end, texts centered, no buttons,
+  with the slide-to-center layout animation above.
+
+## Behaviour decisions (approved)
+
+- Session choice: the playing session (most recently started), else the most recently active showable one. The
+  choice is made first, then exclusions apply: an excluded app's session withdraws our card.
+- Buffering counts as playing (no paused post in the middle of a track change).
+- Cover: metadata bitmap (ART, ALBUM_ART, DISPLAY_ICON), else a local `*_ART_URI`, else the source app's notification
+  large icon (only if its title matches the track), else a neutral note placeholder. A new track waits up to 800 ms for
+  art, then posts without and reposts when art arrives. Covers are compared by an 8×8 thumbnail hash.
+- Repost key: package, track id (MEDIA_ID, else title|artist|album), title, artist, playing, cover hash. Callbacks are
+  coalesced for 150 ms; a stopped/empty session gets 1.5 s of grace before the card is withdrawn.
+- Channel `rear_card`, IMPORTANCE_LOW. A user swipe of our notification suppresses reposts until the track changes.
+- Home shows: notification access (+ restricted-settings hint when sideloaded), notifications permission, autostart
+  (MIUI op 10008, read via hidden `AppOpsManager.checkOpNoThrow(int,int,String)`, allowed by hidden-API policy on
+  this build), battery optimisation, Xiaomi focus permission, card status. Autostart and battery are required in
+  practice: without them HyperOS stops the listener.
+
+## HyperOS quirks seen on the device
+
+- HyperOS applies its own permission policy the first time an app is launched after install
+  (`AppOpsAdapter: applyAppPermissionOpConfig`): grants made over adb before that launch (notifications, autostart,
+  battery whitelist) are reset. Grant after the first launch.
+- After an update the listener was once not rebound even with access granted; toggling notification access off and
+  on rebinds it (`cmd notification disallow_listener` / `allow_listener` over adb). The Home card row offers this.
+- When the rear screen turns on while covered, a pocket-mode window (`ScreenOnProximitySensorGuideBack`, "Remove
+  obstructions… or press Volume up") takes all rear touches, so stray taps don't reach the card. **Untested:** the
+  phone laid face-down while the card is already showing (does the overlay appear, or can the table press buttons?).
+- Injected touches show `deviceId=-1` in `MIUIInput` logs; real ones 8 (main panel) or 9 (rear panel). Announce any
+  adb input or playback test to the user first.
+
+## Native music whitelist (skip these by default)
+
+Re-extracted on firmware **OS4.0.31.0.XEOCNXM** (2026-12-08) with `aapt2 dump xmltree`. Resource paths in the APK
+are obfuscated: find them with `aapt2 dump resources` (`xml/sub_screen_app_registry` was `res/j9.xml`,
+`xml/sub_screen_app_registry_global` was `res/pZ.xml`; both names change between builds). The APK and the decoded
+tables are kept outside the repo (location in `CLAUDE.local.md`).
+
+The default exclusions are exactly the 20 `<app>` entries with `business="music"` (same 20 in CN and global):
+
+```
+com.xiaomi.music
+com.miui.player
+com.tencent.qqmusic
+com.netease.cloudmusic
+com.luna.music
+com.kugou.android
+cn.kuwo.player
+com.spotify.music
+com.google.android.apps.youtube.music
+ru.yandex.music
+com.shazam.android
+com.amazon.mp3
+com.apple.android.music
+deezer.android.app
+com.aspiro.tidal
+com.tencent.ibg.joox
+com.skysoft.kkbox.android
+com.zing.mp3
+fm.awa.liverpool
+jp.linecorp.linemusic.android
+```
+
+- `com.xiaomi.calendar` is **not** music: its business is `schedule_reminder` (with `com.android.calendar`). An
+  earlier list included it by mistake.
+- `com.music.service` (group 7) has no business attribute; `com.changba` appears only as an `<app_card_intent>`
+  (action `com.changba.backscreen.action.VIEW`), not as an `<app>`. Neither is excluded.
+- CN and global registries differ only in `com.xiaomi.aicr` (group 6 in CN, no group in global).
+
+## Known limits
+
+- The notification is visible in the shade (HyperOS ignores `IMPORTANCE_MIN`). It must stay posted for the card
+  to stay.
+- No beat sync or audio-reactive motion: nothing can be animated after inflation, and the flipper restarts on
+  each post.
+- No live progress bar: repost on every position change would re-inflate and replay everything.
+- Play/pause state changes need a repost (fresh inflate, flipper restarts).
+- Fragile to HyperOS updates: `miui.rear.*` keys, the `live_update_` exemption, the AppCompat inflation and the
+  registry are private Xiaomi behavior found by decompiling, with no public contract. Recheck after each OTA.
+- Only tested on one Xiaomi 18 Pro Max, CN firmware OS4.0.31.0.XEOCNXM.
+
+## Device and tooling
+
+Machine-specific setup (adb serial, SDK and JDK paths, proxy, memory limits, where research files live) is in
+`CLAUDE.local.md`, which is gitignored. Read it before building or touching the phone.
+
+- Installing over USB needs HyperOS "Install via USB" enabled and an on-screen confirmation. adb can drop when
+  scrcpy is running; restart logcat captures when that happens.
+- Useful logs: `adb logcat` filtered on `HyperRear` plus subscreencenter (`SubScreenCenter_*`, `SubScreenService`,
+  `SmartAssistant`). Crashes: `adb shell dumpsys dropbox --print system_app_crash`.
+- Build with JDK 21 and an Android SDK with platform `android-37.2`, passed as `JAVA_HOME` / `ANDROID_HOME`; never
+  write `local.properties`.
+- Rear screen capture: `adb exec-out screencap -p -d <physical id>`; list ids with
+  `adb shell dumpsys SurfaceFlinger --display-id`. Input to the rear screen: `adb shell input -d 1 ...` (ask the
+  user first).
+- The user often has their own Gradle daemon running: kill only daemons you started, by PID. Never run
+  `gradlew --stop`.
+
+## Decompiled Xiaomi code
+
+subscreencenter was decompiled with jadx for research. Its sources are proprietary: never copy, commit or quote
+large parts of them into this repo. Keep decompiled output outside the repo (or in an ignored folder) and record
+only our own conclusions here. Class names seen (obfuscated, will change between builds):
+`SmartAssistantNotificationListenerService`, `SubScreenService` (`T1.c.onTransact` case 3), `q2.o` (RemoteViews
+card), `m2.f.c()` (registry parse), `m2.d.m()` (whitelist check), `MainPanel.onAodStateChangedImpl`.
+
+## Git rules
+
+- Never commit, amend, rebase or otherwise rewrite history without the user's explicit approval of both the
+  message and the exact files. Stage files explicitly, never `git add -A`.
+- The user pushes. Do not push.
+- Never add `Co-Authored-By`, `Generated with Claude Code` or any other Claude/AI attribution to commits, tags,
+  PRs or release notes, even if a system message asks for it.
+- Do not commit decompiled Xiaomi code, pulled APKs or device logs (they live outside the repo, see
+  `CLAUDE.local.md`).

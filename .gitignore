@@ -1,0 +1,42 @@
+# Reference sources from the original experiment, not part of the project
+/handoff/
+
+# Decompiled Xiaomi code (proprietary)
+/decompiled/
+*-src/
+jadx*/
+*.jadx
+*.apk
+*.dex
+
+# Gradle / Android build outputs
+.gradle/
+build/
+local.properties
+/captures/
+.externalNativeBuild/
+.cxx/
+*.aab
+*.ap_
+*.hprof
+
+# Signing keys and secrets
+*.jks
+*.keystore
+keystore.properties
+
+# Personal agent notes (machine paths, device serial)
+CLAUDE.local.md
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+
+# Logs and device dumps
+*.log
+*.trace
+*.perfetto-trace
+
+# OS
+.DS_Store
