@@ -23,6 +23,7 @@ import io.github.nerzouille.hyperrear.Log
 import io.github.nerzouille.hyperrear.R
 import io.github.nerzouille.hyperrear.data.AppRules
 import io.github.nerzouille.hyperrear.data.NativeApps
+import io.github.nerzouille.hyperrear.media.Buttons
 import io.github.nerzouille.hyperrear.media.SessionTracker
 import io.github.nerzouille.hyperrear.media.TrackInfo
 import kotlinx.coroutines.CancellationException
@@ -73,6 +74,7 @@ class RearPoster(
         val artist: String?,
         val playing: Boolean,
         val coverId: Int?,
+        val buttons: Buttons,
     ) {
         fun sameTrack(other: CardKey?) = other != null && packageName == other.packageName && trackId == other.trackId
     }
@@ -178,6 +180,7 @@ class RearPoster(
         val track = TrackInfo.from(metadata, label)
         // Read at evaluation time: the callbacks' own values can be a step behind.
         val playing = TrackInfo.isPlaying(state)
+        val buttons = TrackInfo.buttons(state)
         val now = SystemClock.uptimeMillis()
         val trackKey = "$packageName|${track.id}"
         if (trackKey != coverTrack) {
@@ -194,7 +197,7 @@ class RearPoster(
             return
         }
 
-        val key = CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId))
+        val key = CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons)
         if (key == postedKey || key == renderingKey) return
         if (dismissedKey?.sameTrack(key) == true) return
         dismissedKey = null
@@ -205,7 +208,7 @@ class RearPoster(
             return
         }
         holding = false
-        render(controller, key, CardContent(track.title, track.artist, cover, playing))
+        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons))
     }
 
     private fun idle() {
@@ -296,6 +299,7 @@ class RearPoster(
             !key.sameTrack(previous) -> "track"
             previous.playing != key.playing -> "play state"
             previous.coverId != key.coverId -> "cover"
+            previous.buttons != key.buttons -> "buttons"
             else -> "text"
         }
 

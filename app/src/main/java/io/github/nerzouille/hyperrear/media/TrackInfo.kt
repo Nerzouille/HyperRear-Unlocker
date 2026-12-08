@@ -61,6 +61,22 @@ data class TrackInfo(
                 else -> false
             }
 
+        /**
+         * The card buttons the session advertises in [PlaybackState.getActions]. A session that advertises no action
+         * at all gets every button: some apps leave the field empty and still handle the commands.
+         */
+        fun buttons(state: PlaybackState?): Buttons {
+            val actions = state?.actions ?: 0L
+            if (actions == 0L) return Buttons(previous = true, playPause = true, next = true)
+            fun has(action: Long) = actions and action != 0L
+            val toggle = if (isPlaying(state)) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
+            return Buttons(
+                previous = has(PlaybackState.ACTION_SKIP_TO_PREVIOUS),
+                playPause = has(toggle) || has(PlaybackState.ACTION_PLAY_PAUSE),
+                next = has(PlaybackState.ACTION_SKIP_TO_NEXT),
+            )
+        }
+
         /** A session worth a card: it has metadata and isn't stopped, errored or empty. */
         fun isShowable(
             metadata: MediaMetadata?,
@@ -73,3 +89,10 @@ data class TrackInfo(
                 }
     }
 }
+
+/** Which card buttons to show. */
+data class Buttons(
+    val previous: Boolean,
+    val playPause: Boolean,
+    val next: Boolean,
+)

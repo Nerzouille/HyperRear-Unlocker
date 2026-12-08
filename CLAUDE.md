@@ -223,6 +223,10 @@ switch fills all five frames with frame 0 (one bitmap, parcelled once).
   `volumeType=REMOTE` for the computer's player it mirrors; it stays on by default, its card buttons control the
   computer). The choice is made first, then exclusions apply: an excluded app's session withdraws our card.
 - Buffering counts as playing (no paused post in the middle of a track change).
+- Card buttons follow `PlaybackState.actions`: previous/next/play-pause the session doesn't advertise are
+  `INVISIBLE` (the others keep their place); a session advertising no action at all gets every button. The
+  buttons are part of the repost key. KDE Connect advertises `actions=258` (PAUSE + SEEK_TO) while playing and
+  260 (PLAY + SEEK_TO) while paused, so its card has only play/pause.
 - Cover: metadata bitmap (ART, ALBUM_ART, DISPLAY_ICON), else a local `*_ART_URI`, else the source app's notification
   large icon (only if its title matches the track), else a neutral note placeholder. A new track waits up to 800 ms for
   art, then posts without and reposts when art arrives. Covers are compared by an 8×8 thumbnail hash.

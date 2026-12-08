@@ -28,6 +28,7 @@ import androidx.core.graphics.scale
 import androidx.palette.graphics.Palette
 import io.github.nerzouille.hyperrear.Log
 import io.github.nerzouille.hyperrear.R
+import io.github.nerzouille.hyperrear.media.Buttons
 import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.abs
@@ -40,6 +41,7 @@ class CardContent(
     val artist: CharSequence?,
     val cover: Bitmap?,
     val playing: Boolean,
+    val buttons: Buttons,
 )
 
 class CardIntents(
@@ -215,9 +217,14 @@ object CardRenderer {
             RemoteViews(context.packageName, R.layout.rear_card).apply {
                 bindTrack(content, roundedCover)
                 backgroundIds.forEachIndexed { index, id -> setBitmapOrHide(id, backgrounds?.get(index)) }
-                // Static icons toggled by visibility: no image setter may run on the button views.
-                setViewVisibility(R.id.rear_play, if (content.playing) View.GONE else View.VISIBLE)
-                setViewVisibility(R.id.rear_pause, if (content.playing) View.VISIBLE else View.GONE)
+                // Static icons toggled by visibility: no image setter may run on the button views. A button the
+                // session doesn't advertise is INVISIBLE, not GONE, so the others keep their place in the row.
+                val buttons = content.buttons
+                val toggle = if (buttons.playPause) View.VISIBLE else View.INVISIBLE
+                setViewVisibility(R.id.rear_play, if (content.playing) View.GONE else toggle)
+                setViewVisibility(R.id.rear_pause, if (content.playing) toggle else View.GONE)
+                setViewVisibility(R.id.rear_previous, if (buttons.previous) View.VISIBLE else View.INVISIBLE)
+                setViewVisibility(R.id.rear_next, if (buttons.next) View.VISIBLE else View.INVISIBLE)
                 intents.open?.let { setOnClickPendingIntent(R.id.rear_root, it) }
                 setOnClickPendingIntent(R.id.rear_previous, intents.previous)
                 setOnClickPendingIntent(R.id.rear_play, intents.playPause)
