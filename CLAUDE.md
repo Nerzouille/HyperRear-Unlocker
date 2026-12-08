@@ -24,8 +24,11 @@ HyperRear is a standalone Android app that shows a custom "Now playing" card on 
   card buttons), `data/` (DataStore settings, native-app list), `ui/` (Compose screens).
 - Every source file carries `// SPDX-License-Identifier: MIT` + `// Copyright (c) 2026 Nerzouille` (XML: same in a
   comment). Icons are Material Symbols Rounded (Apache-2.0) converted to vector drawables.
-- Release: R8 + resource shrinking (~2.6 MB). `-PsignReleaseWithDebugKey` signs it with the debug key for local
-  tests only.
+- Release: R8 + resource shrinking (~2.6 MB). Signed with the user's release key when `keystore.properties`
+  (git-ignored: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`) is at the project root, else unsigned;
+  `-PsignReleaseWithDebugKey` signs it with the debug key for local tests only. Never read, print or commit the
+  keystore or its passwords. An APK signed with another key can't update an installed one: uninstall first, then
+  grant the permissions again (Home lists them).
 - The original experiment sources (`handoff/`) were ported and deleted; the rules below are what was learned.
 
 ## How it works

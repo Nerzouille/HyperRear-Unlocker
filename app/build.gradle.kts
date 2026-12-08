@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Nerzouille
 
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Release signing reads keystore.properties at the project root (git-ignored, never committed):
+// storeFile (absolute path, keep the keystore outside the repo), storePassword, keyAlias, keyPassword.
+// Without that file the release APK is built unsigned.
+val keystoreProperties =
+    rootProject.file("keystore.properties").takeIf { it.isFile }?.let { file ->
+        Properties().apply { file.inputStream().use(::load) }
+    }
 
 android {
     namespace = "io.github.nerzouille.hyperrear"
@@ -20,6 +30,17 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        if (keystoreProperties != null) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -30,9 +51,12 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // For local testing only: -PsignReleaseWithDebugKey signs the release APK with the debug key.
-            if (providers.gradleProperty("signReleaseWithDebugKey").isPresent) {
-                signingConfig = signingConfigs.getByName("debug")
-            }
+            signingConfig =
+                when {
+                    providers.gradleProperty("signReleaseWithDebugKey").isPresent -> signingConfigs.getByName("debug")
+                    keystoreProperties != null -> signingConfigs.getByName("release")
+                    else -> null
+                }
         }
     }
 
