@@ -66,7 +66,12 @@ class SessionTracker(
             val tracked = selected?.packageName
             if (tracked != trackedPackage) {
                 trackedPackage = tracked
-                Log.d { "Tracking $tracked" }
+                Log.d {
+                    "Tracking $tracked; " +
+                        entries.values.joinToString {
+                            "${it.controller.packageName}=${TrackInfo.stateName(it.controller.playbackState)}"
+                        }
+                }
             }
         }
         onChange()
@@ -103,7 +108,7 @@ class SessionTracker(
         }
         Log.d {
             "Sessions: " + entries.values.joinToString {
-                "${it.controller.packageName}(${it.controller.playbackState?.state})"
+                "${it.controller.packageName}(${TrackInfo.stateName(it.controller.playbackState)})"
             }
         }
         onSessionsChanged(entries.values.mapTo(HashSet()) { it.controller.packageName })

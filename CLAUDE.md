@@ -222,7 +222,9 @@ switch fills all five frames with frame 0 (one bitmap, parcelled once).
   session that is playing wins over a remote one (`PlaybackInfo.PLAYBACK_TYPE_REMOTE`: KDE Connect reports
   `volumeType=REMOTE` for the computer's player it mirrors; it stays on by default, its card buttons control the
   computer). The choice is made first, then exclusions apply: an excluded app's session withdraws our card.
-- Buffering counts as playing (no paused post in the middle of a track change).
+- Buffering, connecting and skipping (`SKIPPING_TO_NEXT/PREVIOUS/QUEUE_ITEM`) count as playing: no paused post
+  in the middle of a track change, and another playing session (e.g. KDE Connect) doesn't take the card for a
+  moment during a skip.
 - Card buttons follow `PlaybackState.actions`: previous/next/play-pause the session doesn't advertise are
   `INVISIBLE` (the others keep their place); a session advertising no action at all gets every button. The
   buttons are part of the repost key. KDE Connect advertises `actions=258` (PAUSE + SEEK_TO) while playing and

@@ -47,18 +47,42 @@ data class TrackInfo(
                 ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
 
         /**
-         * Buffering counts as playing, like the system media controls: a track change then keeps the pause button
-         * and doesn't post a paused card in between.
+         * Buffering and the transitional states of a track change (connecting, skipping) count as playing, like
+         * the system media controls: a track change then keeps the pause button, doesn't post a paused card in
+         * between, and doesn't hand the card to another playing session for a moment.
          */
         fun isPlaying(state: PlaybackState?): Boolean =
             when (state?.state) {
                 PlaybackState.STATE_PLAYING,
                 PlaybackState.STATE_BUFFERING,
+                PlaybackState.STATE_CONNECTING,
+                PlaybackState.STATE_SKIPPING_TO_NEXT,
+                PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+                PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM,
                 PlaybackState.STATE_FAST_FORWARDING,
                 PlaybackState.STATE_REWINDING,
                 -> true
 
                 else -> false
+            }
+
+        /** For logs: PlaybackState's own names are hidden API. */
+        fun stateName(state: PlaybackState?): String =
+            when (state?.state) {
+                null -> "null"
+                PlaybackState.STATE_NONE -> "NONE"
+                PlaybackState.STATE_STOPPED -> "STOPPED"
+                PlaybackState.STATE_PAUSED -> "PAUSED"
+                PlaybackState.STATE_PLAYING -> "PLAYING"
+                PlaybackState.STATE_FAST_FORWARDING -> "FAST_FORWARDING"
+                PlaybackState.STATE_REWINDING -> "REWINDING"
+                PlaybackState.STATE_BUFFERING -> "BUFFERING"
+                PlaybackState.STATE_ERROR -> "ERROR"
+                PlaybackState.STATE_CONNECTING -> "CONNECTING"
+                PlaybackState.STATE_SKIPPING_TO_PREVIOUS -> "SKIPPING_TO_PREVIOUS"
+                PlaybackState.STATE_SKIPPING_TO_NEXT -> "SKIPPING_TO_NEXT"
+                PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM -> "SKIPPING_TO_QUEUE_ITEM"
+                else -> state.state.toString()
             }
 
         /**
