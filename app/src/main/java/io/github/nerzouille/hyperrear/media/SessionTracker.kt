@@ -17,7 +17,9 @@ import io.github.nerzouille.hyperrear.Log
 
 /**
  * Follows every active media session and picks one: the playing one (the most recently started if several play),
- * else the most recently active session that still has something to show. Runs on the main thread.
+ * else the most recently active session that still has something to show. A session playing on the phone wins over
+ * one playing elsewhere (remote playback such as KDE Connect's mirror of a computer's player, or a cast session).
+ * Runs on the main thread.
  */
 class SessionTracker(
     context: Context,
@@ -45,13 +47,19 @@ class SessionTracker(
     val selected: MediaController?
         get() {
             val candidates = entries.values.filter { it.controller.packageName != ownPackage }
+            val playing = candidates.filter { TrackInfo.isPlaying(it.controller.playbackState) }
             return (
-                candidates.filter { TrackInfo.isPlaying(it.controller.playbackState) }.maxByOrNull { it.lastActive }
+                playing.filterNot { isRemote(it.controller) }.maxByOrNull { it.lastActive }
+                    ?: playing.maxByOrNull { it.lastActive }
                     ?: candidates
                         .filter { TrackInfo.isShowable(it.controller.metadata, it.controller.playbackState) }
                         .maxByOrNull { it.lastActive }
             )?.controller
         }
+
+    // Remote sessions report REMOTE playback with their own volume (KDE Connect: volumeType=REMOTE, max 100).
+    private fun isRemote(controller: MediaController): Boolean =
+        controller.playbackInfo.playbackType == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE
 
     /** Throws SecurityException when notification access isn't granted. */
     fun start() {
@@ -99,6 +107,9 @@ class SessionTracker(
             }
 
             override fun onMetadataChanged(metadata: MediaMetadata?) = onChange()
+
+            // A session can switch between local and remote playback (casting starts or stops).
+            override fun onAudioInfoChanged(info: MediaController.PlaybackInfo) = onChange()
 
             override fun onSessionDestroyed() {
                 remove(entry.controller.sessionToken)

@@ -218,8 +218,10 @@ switch fills all five frames with frame 0 (one bitmap, parcelled once).
 
 ## Behaviour decisions (approved)
 
-- Session choice: the playing session (most recently started), else the most recently active showable one. The
-  choice is made first, then exclusions apply: an excluded app's session withdraws our card.
+- Session choice: the playing session (most recently started), else the most recently active showable one. A local
+  session that is playing wins over a remote one (`PlaybackInfo.PLAYBACK_TYPE_REMOTE`: KDE Connect reports
+  `volumeType=REMOTE` for the computer's player it mirrors; it stays on by default, its card buttons control the
+  computer). The choice is made first, then exclusions apply: an excluded app's session withdraws our card.
 - Buffering counts as playing (no paused post in the middle of a track change).
 - Cover: metadata bitmap (ART, ALBUM_ART, DISPLAY_ICON), else a local `*_ART_URI`, else the source app's notification
   large icon (only if its title matches the track), else a neutral note placeholder. A new track waits up to 800 ms for
