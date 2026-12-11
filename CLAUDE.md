@@ -190,7 +190,9 @@ except the package into `mcu/`, original Apache headers kept.
    - Left glow: main hue, tone ~20, alpha ~0.7.
    - Middle glow: main hue, tone ~60, alpha ~0.5.
    - Right glow (accent): the cover's second distinct colour family if it has one (≥ ~10% of the coloured
-     pixels), at tone ~70, alpha ~0.65; otherwise main hue + 60°, chroma 24, tone 70.
+     pixels, its most common colour's chroma ≥ 30), at tone ~70, alpha ~0.65; otherwise main hue + 60°, chroma 24,
+     tone 70, like the native card (green → teal on MOOSE). The chroma rule (user, 2026-12-11) stops dull
+     families: NO BAP's ochre facade (chroma ~22) made an olive accent; DIAMANT (36) and N°14 (53) keep theirs.
 4. Greyscale (< 5% coloured pixels): graphite (`Graphite`), no invented hue.
 5. Glow stays the default style and unchanged apart from the greyscale fix.
 Tone and alpha values are tuned by eye against screenshots of the native card, without changing this structure.

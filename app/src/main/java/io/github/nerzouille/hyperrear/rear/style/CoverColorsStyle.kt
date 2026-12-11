@@ -21,13 +21,16 @@ import kotlin.math.min
  *    evenly, as on NO BAP's yellow-to-green cover), the single most frequent bin wins.
  * 2. Families among the colored pixels (chroma >= 20, tone 5..95): the main family is the hues within 15 degrees of
  *    the main hue; the second family is the most populated 30-degree hue window at least 40 degrees from the main
- *    hue. It counts if it holds >= 10% of the colored pixels.
+ *    hue. It counts if it holds >= 10% of the colored pixels and its most common color has a chroma >= 30: a dull
+ *    family (NO BAP's ochre facade, chroma ~22) gives a muddy accent, so the main hue + 60 degrees is used instead,
+ *    as on the native card (green to teal on MOOSE).
  * 3. Families of similar size (the smaller >= 80% of the larger): the darker one (lower mean tone) is the base, the
  *    lighter one the accent.
  * 4. Base main hue, chroma 18, tone 12 (with our darker top scrim, painted again over the glows); glows 1.3x
  *    larger and 0.17 of the card higher than Glow's: main hue tone 20 left (0.7), main hue tone 60 middle (0.5),
- *    accent tone 70 right (0.65). Main-hue glows use the chroma max(56, main's), as Material's primary palette; the accent keeps its own chroma, capped at 40, or without a second family is the main hue + 60
- *    degrees at chroma 24.
+ *    accent tone 70 right (0.65). Main-hue glows use the chroma max(56, main's), as Material's primary palette;
+ *    the accent keeps its own chroma, capped at 40, or without a second family is the main hue + 60 degrees at
+ *    chroma 24.
  *
  * Greyscale covers get [Graphite].
  */
@@ -53,6 +56,9 @@ object CoverColorsStyle : CardStyle {
     private const val FAMILY_HALF_WIDTH = 15.0
     private const val MIN_SECOND_FAMILY_DISTANCE = 40.0
     private const val MIN_SECOND_FAMILY_SHARE = 0.10
+
+    // Below this the second family is too dull for an accent (NO BAP 22, MEGATRON 22; DIAMANT 36, N°14 53 kept).
+    private const val MIN_SECOND_FAMILY_CHROMA = 30.0
     private const val SIMILAR_FAMILY_RATIO = 0.8
 
     private const val PRIMARY_CHROMA = 56.0
@@ -142,9 +148,10 @@ object CoverColorsStyle : CardStyle {
         val window = (2 * FAMILY_HALF_WIDTH).toInt()
         val start = (0 until 360).maxBy { s -> (0 until window).sumOf { weights[(s + it) % 360] } }
         val centre = (start + FAMILY_HALF_WIDTH) % 360.0
-        val second =
+        val candidate =
             family(histogram, far.filter { hueDistance(histogram.hct(it).hue, centre) <= FAMILY_HALF_WIDTH })
                 ?.takeIf { it.count >= MIN_SECOND_FAMILY_SHARE * coloredCount }
+        val second = candidate?.takeIf { it.top.chroma >= MIN_SECOND_FAMILY_CHROMA }
 
         // Similar sizes: the darker family is the base, the lighter one the accent.
         val swapped =
@@ -170,7 +177,9 @@ object CoverColorsStyle : CardStyle {
 
         Log.d {
             fun describe(f: Family?) =
-                f?.let { "hue %.0f share %.0f%% tone %.0f".format(it.top.hue, 100.0 * it.count / coloredCount, it.meanTone) } ?: "none"
+                f?.let {
+                    "hue %.0f chroma %.0f share %.0f%% tone %.0f".format(it.top.hue, it.top.chroma, 100.0 * it.count / coloredCount, it.meanTone)
+                } ?: "none"
             "Colors (cover) colored=%.1f%% %s: main=#%06X (hue %.0f chroma %.0f tone %.0f); families main{%s} second{%s}; base from %s, accent from %s -> base=#%06X left=#%06X middle=#%06X right=#%06X".format(
                 coloredShare * 100,
                 how,
@@ -179,7 +188,7 @@ object CoverColorsStyle : CardStyle {
                 main.chroma,
                 main.tone,
                 describe(mainFamily),
-                describe(second),
+                describe(candidate) + if (candidate != null && second == null) " too dull" else "",
                 if (swapped) "second (darker, similar size)" else "main",
                 when {
                     swapped -> "main family"
