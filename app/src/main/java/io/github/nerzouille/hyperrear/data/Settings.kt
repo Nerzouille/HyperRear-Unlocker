@@ -30,6 +30,9 @@ enum class CardStyleId(
 ) {
     /** Dominant hue, a vivid main glow and a pastel accent (the original style). */
     GLOW("glow"),
+
+    /** The cover's own colors, chosen the way Xiaomi's native music card does. */
+    COVER_COLORS("cover_colors"),
     ;
 
     companion object {

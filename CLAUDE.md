@@ -114,7 +114,8 @@ can't change after creation, so a different importance needs a new channel ID.
   - Every bitmap ≤ 256 px on its longest side.
   - Cover: 240×240 px ARGB_8888 = 230 400 B (84 dp at density 2.8125), rounded corners cut into the bitmap
     (radius 34 px) because RemoteViews can't clip.
-  - Background frames: 128×78 px = 39 936 B each, 5 frames = 199 680 B, the same for every card style.
+  - Background frames: 128×78 px = 39 936 B each, 5 frames = 199 680 B, the same for every card style (a third
+    glow is drawn into the same frames).
   - Playing: `rv` ≈ 430 KB (cover + 5 frames), `rvAOD` ≈ 270 KB (cover + frame 0), `pics` ≈ 230 KB (cover
     again), whole notification ≈ 930 KB (the `bitmaps=` figure in the debug log is this sum). Paused: `rv` is
     cover + frame 0 ≈ 270 KB, whole ≈ 770 KB. Keep `rv` ≲ 500 KB. (A 304 px cover in `rv`, 1 070 080 B in all,
@@ -158,10 +159,10 @@ can't change after creation, so a different importance needs a new channel ID.
 
 ## Final design (last approved build: keep exactly; the user said the colors are perfect)
 
-Card styles (Home › Card › "Card style", `CardStyleId` in `data/Settings.kt`): **Glow** (default, below). Each
-style is one object in `rear/style/` implementing `CardStyle`: it only returns background frames; layouts, view
-IDs and every hard rule are shared. `GlowBackground` paints the frames (`GlowColors`: top, base and `GlowLayer`s
-in slots LEFT/RIGHT). To add a style: a
+Card styles (Home › Card › "Card style", `CardStyleId` in `data/Settings.kt`): **Glow** (default, below) and
+**Cover colors** (next section). Each style is one object in `rear/style/` implementing `CardStyle`: it only
+returns background frames; layouts, view IDs and every hard rule are shared. `GlowBackground` paints the frames
+for both (`GlowColors`: top, base and up to three `GlowLayer`s in slots LEFT/MIDDLE/RIGHT). To add a style: a
 `CardStyleId` entry, an object, a line in `CardStyles.of`, its strings and the label in HomeScreen.
 
 **Greyscale (every style, `Graphite`):** if under 5% of the cover's pixels have HCT chroma ≥ 20 at tone 5–95, the
@@ -169,6 +170,46 @@ background is neutral graphite: top HSV value 0.07, base 0.12, grey glows value 
 (RIGHT), saturation 0. Styles log `colored=x%` to tune the threshold. Before this rule a black-and-white cover
 (Mariner 10) took a muddy brown-red from faint noise. HCT comes from Material Color Utilities, copied unchanged
 except the package into `mcu/`, original Apache headers kept.
+
+### Colors, style Cover colors (`rear/style/CoverColorsStyle.kt`)
+
+**Target spec (set by the user 2026-12-11; the code must follow it, tune values only within it):**
+1. Exactly the Glow look: same layout, frames (5 × 128×78), motion, and the darker top scrim (base's HSV value
+   × 0.6, fading into the base by 55% of the height). Never drop the scrim.
+2. Three glows at the bottom, in slots LEFT, MIDDLE, RIGHT, with the same horizontal motion as now, 1.3× larger
+   and raised by 0.17 of the card height (native fit); the scrim is painted again over the glows so the top
+   stays dark (`GlowColors.glowScale`, `glowLift`, `scrimOnTop`).
+3. Colours, Xiaomi-style (HCT, Material Color Utilities):
+   - Main colour = the cover's most common clearly coloured colour: bins with chroma ≥ 20 and tone 20–80; if
+     none, tone 10–90, then 5–95 (17–999 bins: median cut, most populated box; otherwise the most frequent bin).
+   - Base: main hue, dark and barely tinted (chroma 16–20, tone ~10–13), under the scrim; the colour comes from
+     the glows, not the base (user, 2026-12-11, after Doomsday went electric blue and NO BAP olive).
+   - Left glow: main hue, tone ~20, alpha ~0.7.
+   - Middle glow: main hue, tone ~60, alpha ~0.5.
+   - Right glow (accent): the cover's second distinct colour family if it has one (≥ ~10% of the coloured
+     pixels), at tone ~70, alpha ~0.65; otherwise main hue + 60°, chroma 24, tone 70.
+4. Greyscale (< 5% coloured pixels): graphite (`Graphite`), no invented hue.
+5. Glow stays the default style and unchanged apart from the greyscale fix.
+Tone and alpha values are tuned by eye against screenshots of the native card, without changing this structure.
+
+Decisions within the spec (user, 2026-12-11):
+- Second family: coloured pixels (chroma ≥ 20, tone 5–95) at least 40° from the main hue; the most populated
+  30° hue window among them; its hue is that of its most common colour. Main family: hues within 15° of the main
+  hue. Accent chroma = the second family's most common colour's chroma, capped at 40.
+- Families of similar size (smaller ≥ 80% of the larger): base = the darker family (lower mean tone), accent =
+  the lighter one; otherwise the main colour is the base.
+- Base: chroma 18, tone 12. Main-hue glows use chroma max(56, main's), like Material's primary palette.
+- Median cut like Xiaomi's (checked in the research): split the box with the largest volume in colour space,
+  then keep the box with the most pixels. (Before 2026-12-11 ours split the most populated box.)
+- The debug log lists both families (hue, share of coloured pixels, mean tone) and which became base and accent.
+
+The native card's own algorithm (research, outside the repo, see `CLAUDE.local.md`) is the source of rules 3's
+main colour and tones; its right circle is always the +60° tertiary, which rule 3 replaces by the cover's second
+colour family when there is one. Implemented clean-room, never ported from the jadx output or the disassembly.
+- Cover shrunk (nearest) to ≤ 12 544 px, counted in 15-bit bins (`CoverHistogram`, median cut there too).
+- The MIDDLE path: `x = 0.52 + 0.14·cos m`, `y = 1.10 + 0.07·sin m`, `radiusX = 0.55·(1 + 0.18·cos(m + π/2))`,
+  `radiusY = 0.58·(1 + 0.15·sin m)`, `m = a + π/2`.
+- The median cut is sensitive to sampling: the Python twin and the device can differ by ~10° of hue.
 
 ### Colors, style Glow (from the cover, `androidx.palette:palette-ktx:1.0.0`)
 
@@ -405,6 +446,9 @@ large parts of them into this repo. Keep decompiled output outside the repo (or 
 only our own conclusions here. Class names seen (obfuscated, will change between builds):
 `SmartAssistantNotificationListenerService`, `SubScreenService` (`T1.c.onTransact` case 3), `q2.o` (RemoteViews
 card), `m2.f.c()` (registry parse), `m2.d.m()` (whitelist check), `MainPanel.onAodStateChangedImpl`.
+The native music card is a MAML package (`assets/smart_assistant/music`); its colors come from `MiPaletteBinder` →
+`miuix.mipalette.MiPalette` → `libMiMainColor.so` (`MainColorSingleRect`, built on material_color_utilities).
+Never port from the jadx output or the disassembly: `CoverColorsStyle` is written from our description only.
 
 ## Git rules
 

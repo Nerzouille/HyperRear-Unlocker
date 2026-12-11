@@ -20,6 +20,7 @@ import kotlin.math.sin
 /** Where a glow sits and how it moves; each slot has its own path on the frames' loop. */
 enum class GlowSlot {
     LEFT,
+    MIDDLE,
     RIGHT,
 }
 
@@ -32,12 +33,17 @@ class GlowLayer(
 
 /**
  * What a glow background is painted with. [top] fades into [base] down to 55% of the height (the dark scrim behind
- * the text); then the [glows] are drawn in order, later ones on top.
+ * the text); then the [glows] are drawn in order, later ones on top. [glowScale] enlarges every glow and [glowLift]
+ * raises it by that share of the card's height; [scrimOnTop] paints the scrim again over the glows, so raised glows
+ * leave the top dark.
  */
 class GlowColors(
     val top: Int,
     val base: Int,
     val glows: List<GlowLayer>,
+    val glowScale: Float = 1f,
+    val glowLift: Float = 0f,
+    val scrimOnTop: Boolean = false,
 )
 
 /**
@@ -66,22 +72,26 @@ object GlowBackground {
 
     private class Frame(
         val left: Glow,
+        val middle: Glow,
         val right: Glow,
     ) {
         fun at(slot: GlowSlot) =
             when (slot) {
                 GlowSlot.LEFT -> left
+                GlowSlot.MIDDLE -> middle
                 GlowSlot.RIGHT -> right
             }
     }
 
     // Positions on a closed loop, so the last frame flows back into the first. The right glow runs half a turn behind
-    // the left one, so they travel in opposite directions. A glow grows as it sinks: its top edge stays out of the top
-    // ~45% of the card. LEFT and RIGHT are the Glow style's original main and accent paths.
+    // the left one, so they travel in opposite directions; the middle one a quarter turn off both. A glow grows as it
+    // sinks: its top edge stays out of the top ~45% of the card. LEFT and RIGHT are the Glow style's original main and
+    // accent paths.
     private val frames =
         List(FRAME_COUNT) { index ->
             val a = 2 * PI * index / FRAME_COUNT
             val o = a + PI
+            val m = a + PI / 2
             Frame(
                 left =
                     Glow(
@@ -89,6 +99,13 @@ object GlowBackground {
                         y = 1.12f + 0.08f * sin(a).toFloat(),
                         radiusX = 0.70f * (1f + 0.18f * cos(a + PI / 2).toFloat()),
                         radiusY = 0.65f * (1f + 0.15f * sin(a).toFloat()),
+                    ),
+                middle =
+                    Glow(
+                        x = 0.52f + 0.14f * cos(m).toFloat(),
+                        y = 1.10f + 0.07f * sin(m).toFloat(),
+                        radiusX = 0.55f * (1f + 0.18f * cos(m + PI / 2).toFloat()),
+                        radiusY = 0.58f * (1f + 0.15f * sin(m).toFloat()),
                     ),
                 right =
                     Glow(
@@ -148,7 +165,23 @@ object GlowBackground {
                 drawCircle(centerX, centerY, radius, paint)
             }
         }
-        colors.glows.forEach { glow(frame.at(it.slot), it.color, it.alpha) }
+        colors.glows.forEach {
+            val g = frame.at(it.slot)
+            glow(Glow(g.x, g.y - colors.glowLift, g.radiusX * colors.glowScale, g.radiusY * colors.glowScale), it.color, it.alpha)
+        }
+        if (colors.scrimOnTop) {
+            paint.shader =
+                LinearGradient(
+                    0f,
+                    0f,
+                    0f,
+                    height * TOP_DARKENING_END,
+                    colors.top,
+                    ColorUtils.setAlphaComponent(colors.top, 0),
+                    Shader.TileMode.CLAMP,
+                )
+            canvas.drawRect(0f, 0f, width, height * TOP_DARKENING_END, paint)
+        }
         return bitmap
     }
 }

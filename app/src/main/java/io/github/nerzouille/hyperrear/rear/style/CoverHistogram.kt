@@ -6,6 +6,7 @@ package io.github.nerzouille.hyperrear.rear.style
 import android.graphics.Bitmap
 import androidx.core.graphics.scale
 import io.github.nerzouille.hyperrear.mcu.hct.Hct
+import java.util.PriorityQueue
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
@@ -34,6 +35,81 @@ internal class CoverHistogram private constructor(
             val hct = hct(i)
             hct.chroma >= minChroma && hct.tone in minTone..maxTone
         }
+
+    /** A color cluster from [medianCut]: the pixel-weighted mean color of its bins and their pixel count. */
+    class Cluster(
+        val argb: Int,
+        val count: Int,
+    ) {
+        val hct: Hct by lazy { Hct.fromInt(argb) }
+    }
+
+    private class Box(
+        val bins: List<Int>,
+        val count: Int,
+        /** Size in color space: the product of the box's three channel ranges, in bins. */
+        val volume: Int,
+    )
+
+    /**
+     * Median cut over [bins] (indexes of this histogram): the box with the largest volume in color space is split
+     * along its widest channel at its pixel median, until there are [boxes] boxes or none can split (as in Xiaomi's
+     * card: split by volume, then pick by pixels). Returns every box as a [Cluster], most populated first.
+     */
+    fun medianCut(
+        bins: List<Int>,
+        boxes: Int,
+    ): List<Cluster> {
+        fun channel(
+            bin: Int,
+            channel: Int,
+        ) = keys[bin] shr (10 - 5 * channel) and 31
+
+        fun range(
+            of: List<Int>,
+            c: Int,
+        ) = of.maxOf { channel(it, c) } - of.minOf { channel(it, c) } + 1
+
+        fun box(of: List<Int>) = Box(of, of.sumOf { counts[it] }, range(of, 0) * range(of, 1) * range(of, 2))
+
+        val queue = PriorityQueue<Box>(compareByDescending { it.volume })
+        queue.add(box(bins))
+        val done = ArrayList<Box>()
+        while (queue.isNotEmpty() && queue.size + done.size < boxes) {
+            val largest = queue.poll() ?: break // Largest volume.
+            if (largest.bins.size < 2) {
+                done.add(largest)
+                continue
+            }
+            val widest = (0..2).maxBy { c -> range(largest.bins, c) }
+            val sorted = largest.bins.sortedBy { channel(it, widest) }
+            var running = 0
+            var split = 1
+            for ((i, bin) in sorted.withIndex()) {
+                running += counts[bin]
+                if (running * 2 >= largest.count) {
+                    split = (i + 1).coerceIn(1, sorted.size - 1)
+                    break
+                }
+            }
+            queue.add(box(sorted.subList(0, split)))
+            queue.add(box(sorted.subList(split, sorted.size)))
+        }
+        return (queue + done).sortedByDescending { it.count }.map { box ->
+            var r = 0L
+            var g = 0L
+            var b = 0L
+            for (bin in box.bins) {
+                val n = counts[bin]
+                val argb = argb(keys[bin])
+                r += (argb shr 16 and 0xFF).toLong() * n
+                g += (argb shr 8 and 0xFF).toLong() * n
+                b += (argb and 0xFF).toLong() * n
+            }
+            val n = box.count.coerceAtLeast(1)
+            Cluster((0xFF shl 24) or ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt(), box.count)
+        }
+    }
 
     companion object {
         const val MAX_PIXELS = 12_544

@@ -29,6 +29,7 @@ object CardStyles {
     fun of(id: CardStyleId): CardStyle =
         when (id) {
             CardStyleId.GLOW -> GlowStyle
+            CardStyleId.COVER_COLORS -> CoverColorsStyle
         }
 }
 

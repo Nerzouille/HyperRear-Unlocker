@@ -55,6 +55,8 @@
     <string name="home_card_style">Card style</string>
     <string name="card_style_glow">Glow</string>
     <string name="card_style_glow_summary">Deep tint of the cover\'s main color, with a vivid glow and a soft accent</string>
+    <string name="card_style_cover_colors">Cover colors</string>
+    <string name="card_style_cover_colors_summary">The cover\'s main color in dark and light glows, its second color as an accent</string>
     <string name="home_show_time">Show time</string>
     <string name="home_show_time_summary">Elapsed and total time beside the cover</string>
     <string name="home_extra_button">Extra button</string>

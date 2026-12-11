@@ -310,12 +310,14 @@ private val CardStyleId.label: Int
     get() =
         when (this) {
             CardStyleId.GLOW -> R.string.card_style_glow
+            CardStyleId.COVER_COLORS -> R.string.card_style_cover_colors
         }
 
 private val CardStyleId.description: Int
     get() =
         when (this) {
             CardStyleId.GLOW -> R.string.card_style_glow_summary
+            CardStyleId.COVER_COLORS -> R.string.card_style_cover_colors_summary
         }
 
 @Composable
