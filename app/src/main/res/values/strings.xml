@@ -13,7 +13,8 @@
     <string name="action_unlike">Remove like</string>
     <string name="action_shuffle">Shuffle</string>
     <string name="action_repeat">Repeat</string>
-    <!-- Rear card time: elapsed, then total duration, e.g. "1:23 / 3:45". -->
+    <!-- Rear card time: elapsed, then total duration, e.g. "01:23 / 03:45" or "1:02:03 / 1:10:00"
+         (DateUtils.formatElapsedTime, the format Chronometer uses). -->
     <string name="card_time">%1$s / %2$s</string>
     <string name="channel_name">Rear screen card</string>
     <string name="channel_description">Keeps the Now playing card on the rear screen. It must stay posted for the card to stay.</string>

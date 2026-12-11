@@ -268,7 +268,8 @@ object CardRenderer {
             null -> Unit
 
             is PlaybackTime.Running -> {
-                // Chronometer formats its elapsed time into the single %s, the same way as formatElapsedTime.
+                // Chronometer formats its elapsed time into the single %s, the same way as formatElapsedTime
+                // ("00:50"); RemoteViews can't change that format, so the paused text below uses it too.
                 setChronometer(R.id.rear_time, time.baseRealtimeMs, context.getString(R.string.card_time, "%s", total), true)
                 setViewVisibility(R.id.rear_time, View.VISIBLE)
             }

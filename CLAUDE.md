@@ -278,10 +278,13 @@ still too.
   unasked and reverted on 2026-12-11; the layout of 2026-12-11 below was approved from mockups, then built):
   - Cover row, horizontal, gravity bottom:
     - Cover `ImageView` 84×84 dp, `fitCenter`.
-    - Time, 12 dp after the cover, weight 1, 13 sp, `#A6FFFFFF`, tabular digits, same shadow, "1:23 / 3:45"
-      (`R.string.card_time`). Playing: `<android.widget.Chronometer>` `rear_time` via `setChronometer(base, "%s / 3:45",
-      true)`, counting by itself. Paused: `rear_time_still`, a `TextView` with fixed text: a stopped Chronometer
-      recomputes its text from its base on every inflate, and subscreencenter re-inflates the stored card later.
+    - Time, 12 dp after the cover, weight 1, 13 sp, `#A6FFFFFF`, tabular digits, same shadow, "01:23 / 03:45"
+      (`R.string.card_time`; "1:02:03" past an hour). Both states use `DateUtils.formatElapsedTime`, the format a
+      Chronometer always uses for its `%s`: RemoteViews can't change it, so "1:23" without the leading zero is
+      impossible while playing, and the paused text keeps the same format rather than mixing the two.
+      Playing: `<android.widget.Chronometer>` `rear_time` via `setChronometer(base, "%s / 03:45", true)`, counting by itself.
+      Paused: `rear_time_still`, a `TextView` with fixed text: a stopped Chronometer recomputes its text from its
+      base on every inflate, and subscreencenter re-inflates the stored card later.
       Both `GONE` when the time is hidden: Home › Card › "Show time" off (the default; the time is then out of the
       repost key, so seeks never repost), unknown duration (live streams), unknown position, or a playback speed
       other than 1× (a Chronometer only counts at 1×). Not in `rvAOD`. There was no room for a row of its own:
