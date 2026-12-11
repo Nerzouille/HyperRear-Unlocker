@@ -182,6 +182,9 @@ except the package into `mcu/`, original Apache headers kept.
 3. Colours, Xiaomi-style (HCT, Material Color Utilities):
    - Main colour = the cover's most common clearly coloured colour: bins with chroma ≥ 20 and tone 20–80; if
      none, tone 10–90, then 5–95 (17–999 bins: median cut, most populated box; otherwise the most frequent bin).
+     If the winning box holds under 2% of the cover's pixels, the most frequent bin instead (user, 2026-12-11:
+     NO BAP's evenly spread yellow-to-green cover gave a 1.9% yellow box, the native card shows green; next cover
+     seen, Ivoire Feeling, 2.3%). The debug log gives the box's colour and share.
    - Base: main hue, dark and barely tinted (chroma 16–20, tone ~10–13), under the scrim; the colour comes from
      the glows, not the base (user, 2026-12-11, after Doomsday went electric blue and NO BAP olive).
    - Left glow: main hue, tone ~20, alpha ~0.7.

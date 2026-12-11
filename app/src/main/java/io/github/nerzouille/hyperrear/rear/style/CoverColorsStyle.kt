@@ -17,7 +17,8 @@ import kotlin.math.min
  *
  * 1. Main color: the cover's most common clearly colored color. Only pixels with HCT chroma >= 20 and a tone of
  *    20..80 count; if none, tone 10..90, then 5..95. Among 17..999 distinct colors (15-bit bins) a median cut keeps
- *    the most populated box; otherwise the single most frequent bin wins.
+ *    the most populated box; otherwise, or when that box holds under 2% of the cover's pixels (colors spread
+ *    evenly, as on NO BAP's yellow-to-green cover), the single most frequent bin wins.
  * 2. Families among the colored pixels (chroma >= 20, tone 5..95): the main family is the hues within 15 degrees of
  *    the main hue; the second family is the most populated 30-degree hue window at least 40 degrees from the main
  *    hue. It counts if it holds >= 10% of the colored pixels.
@@ -43,6 +44,10 @@ object CoverColorsStyle : CardStyle {
     private const val MIN_BINS_FOR_MEDIAN_CUT = 17
     private const val MAX_BINS_FOR_MEDIAN_CUT = 999
     private const val MEDIAN_CUT_BOXES = 16
+
+    // A winning box this small is noise among evenly spread colors: the most frequent bin is steadier. Set from NO
+    // BAP (1.9%, yellow instead of the native card's green); the next cover seen was Ivoire Feeling at 2.3%.
+    private const val MIN_BOX_SHARE = 0.02
 
     // Color families.
     private const val FAMILY_HALF_WIDTH = 15.0
@@ -103,12 +108,14 @@ object CoverColorsStyle : CardStyle {
         for ((index, level) in levels.withIndex()) {
             val bins = histogram.passing(MIN_CHROMA, level.minTone, level.maxTone)
             if (bins.isEmpty()) continue
-            return if (bins.size in MIN_BINS_FOR_MEDIAN_CUT..MAX_BINS_FOR_MEDIAN_CUT) {
-                histogram.medianCut(bins, MEDIAN_CUT_BOXES).first().argb to "level $index, ${bins.size} bins, median cut"
-            } else {
-                CoverHistogram.argb(histogram.keys[bins.maxBy { histogram.counts[it] }]) to
-                    "level $index, ${bins.size} bins, most frequent"
+            val mostFrequent = CoverHistogram.argb(histogram.keys[bins.maxBy { histogram.counts[it] }])
+            if (bins.size !in MIN_BINS_FOR_MEDIAN_CUT..MAX_BINS_FOR_MEDIAN_CUT) {
+                return mostFrequent to "level $index, ${bins.size} bins, most frequent"
             }
+            val box = histogram.medianCut(bins, MEDIAN_CUT_BOXES).first()
+            val share = box.count.toDouble() / histogram.total
+            val what = "level $index, ${bins.size} bins, median cut box #%06X %.1f%%".format(box.argb and 0xFFFFFF, share * 100)
+            return if (share < MIN_BOX_SHARE) mostFrequent to "$what < 2%, most frequent" else box.argb to what
         }
         return null
     }
