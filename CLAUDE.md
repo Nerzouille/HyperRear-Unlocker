@@ -23,7 +23,8 @@ HyperRear is a standalone Android app that shows a custom "Now playing" card on 
 - Layout: `media/` (notification listener, session tracking, metadata), `rear/` (card renderer, poster, rear display,
   card buttons), `data/` (DataStore settings, native-app list), `ui/` (Compose screens).
 - Every source file carries `// SPDX-License-Identifier: MIT` + `// Copyright (c) 2026 Nerzouille` (XML: same in a
-  comment). Icons are Material Symbols Rounded (Apache-2.0) converted to vector drawables.
+  comment). Icons are Material Symbols Rounded (Apache-2.0) converted to vector drawables, except the card's
+  previous, next and play glyphs, which are our own.
 - Release: R8 + resource shrinking (~2.6 MB). Signed with the user's release key when `keystore.properties`
   (git-ignored: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`) is at the project root, else unsigned;
   `-PsignReleaseWithDebugKey` signs it with the debug key for local tests only. Never read, print or commit the
@@ -271,9 +272,10 @@ still too.
   frame 0. Only `setViewVisibility` / `setImageViewBitmap` are used: never call `ViewFlipper` methods through
   RemoteViews (an unsupported setter crashes subscreencenter in a loop). Reason: a running flipper keeps
   subscreencenter redrawing the whole rear window at the display rate (see Performance).
-- Content `LinearLayout` vertical, `marginStart 105dp`, gravity start|center_vertical, padding 16dp
-  start/end, 6dp top/bottom. **Never change this layout without asking the user first** (a larger-cover variant
-  was built unasked and reverted on 2026-12-11):
+- Content `LinearLayout` vertical, `marginStart 105dp`, gravity start|top, padding 16dp start/end and 20dp top:
+  the cover's top sits on the top of Xiaomi's clock pill (x 788–916, y 56–111 px on the rear display), like the
+  native card. **Never change this layout without asking the user first** (a larger-cover variant was built
+  unasked and reverted on 2026-12-11; the layout of 2026-12-11 below was approved from mockups, then built):
   - Cover row, horizontal, gravity bottom:
     - Cover `ImageView` 84×84 dp, `fitCenter`.
     - Time, 12 dp after the cover, weight 1, 13 sp, `#A6FFFFFF`, tabular digits, same shadow, "1:23 / 3:45"
@@ -284,19 +286,32 @@ still too.
       repost key, so seeks never repost), unknown duration (live streams), unknown position, or a playback speed
       other than 1× (a Chronometer only counts at 1×). Not in `rvAOD`. There was no room for a row of its own:
       the card is ~205 of 212 dp tall.
-  - Title `TextView`, 8 dp above, 18 sp bold, `#FFFFFFFF`, single line, ellipsize end.
-  - Artist `TextView`, 14 sp, `#A6FFFFFF`, single line, ellipsize end.
-  - Both texts: shadow `#80000000`, dy 1, radius 8. Cover, title and artist share one left edge.
-  - Button row 6 dp below, horizontal, equal weights: previous (44 dp tall), play and pause (52 dp, one of them
-    `GONE`), next (44 dp); padding 8 dp, white icons, `contentDescription` set. Then the extra button slot: seven
-    pre-placed `ImageView`s (44 dp, padding 10 dp, all `GONE`): like / liked, shuffle / shuffle on, repeat / repeat on /
-    repeat one, Material Symbols Rounded. At most one is made `VISIBLE`; the row then has five equal cells.
+  - Title `TextView`, 6 dp above, 21 sp, weight 500 through `android:fontVariationSettings="'wght' 500"`,
+    `#FFFFFFFF`, single line, ellipsize end. subscreencenter draws `textStyle="bold"`, `fontFamily=
+    "sans-serif-medium"` and `textFontWeight` at the system font's regular weight (MiSans VF, wght 330; checked by
+    stroke width on the device): only the variable font's axis takes.
+  - Artist `TextView`, 14 sp, `#8CFFFFFF` (55%, dimmer like native), single line, ellipsize end.
+  - Both texts: `includeFontPadding="false"`, shadow `#80000000`, dy 1, radius 8. Cover, title and artist share
+    one left edge.
+  - Button row 2 dp below, 48 dp tall, like the native card: previous at the column's start, next at its end,
+    play/pause centred. Fixed 48×48 dp targets with empty weighted `FrameLayout` spacers between them (lint
+    `UselessLeaf` ignored on purpose). Glyph = 48 dp minus padding: previous/next 36 dp (padding 6), play/pause
+    43 dp (padding 2.5), one of play/pause `GONE`; prev/next stay `INVISIBLE` when the session doesn't offer them.
+    Then `rear_extra_space` (a third spacer, `GONE`) and the extra button slot: seven pre-placed 48 dp `ImageView`s
+    with a 24 dp glyph (padding 12, so the heart's weight matches next), all `GONE`: like / liked, shuffle /
+    shuffle on, repeat / repeat on / repeat one, Material Symbols Rounded. At most one is made `VISIBLE`, with
+    `rear_extra_space`: the four buttons then spread evenly over the column.
+  - Previous, next and play are our own drawings (`ic_rear_previous`, `ic_rear_next`, `ic_rear_play`): rounded
+    polygons in a 960-unit square, corners rounded 56, bar ends 40; next's triangle is as tall as the bar and its
+    flat tip (60 units) joins it, one shape, like the native glyphs. Generator: research folder, `icons/gen.py`.
+    Pause stays Material Symbols Rounded.
 
 ### Layout `rvAOD` (screen off)
 
 - Same root and IDs for cover, title, artist; one static `ImageView` with frame 0 (no flipper, to save power).
 - Content centered (gravity center), `marginStart 105dp`, padding 12 dp start/end, texts centered, no buttons,
-  with the slide-to-center layout animation above.
+  with the slide-to-center layout animation above. Title and artist styled like `rv` (21 sp, wght 500; 14 sp at
+  55%).
 
 ## Behaviour decisions (approved)
 

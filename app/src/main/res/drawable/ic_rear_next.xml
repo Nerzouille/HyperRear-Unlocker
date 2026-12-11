@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: MIT
      Copyright (c) 2026 Nerzouille
-     Path data from Material Symbols Rounded (Apache-2.0, Google). -->
+     Next: a rounded triangle whose flat tip joins the bar, one shape (drawn for HyperRear).
+     Generated from rounded polygons in a 960-unit square: corners rounded 56, bar ends 40. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <group android:translateY="960">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M660-280v-400q0-17 11.5-28.5T700-720q17 0 28.5 11.5T740-680v400q0 17-11.5 28.5T700-240q-17 0-28.5-11.5T660-280Zm-440-35v-330q0-18 12-29t28-11q5 0 11 1t11 5l248 166q9 6 13.5 14.5T548-480q0 10-4.5 18.5T530-447L282-281q-5 4-11 5t-11 1q-16 0-28-11t-12-29Z" />
-    </group>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M220.0,296.0Q220.0,240.0 270.5,264.1L660.0,450.0L660.0,280.0Q660.0,240.0 700.0,240.0L700.0,240.0Q740.0,240.0 740.0,280.0L740.0,680.0Q740.0,720.0 700.0,720.0L700.0,720.0Q660.0,720.0 660.0,680.0L660.0,510.0L270.5,695.9Q220.0,720.0 220.0,664.0Z" />
 </vector>

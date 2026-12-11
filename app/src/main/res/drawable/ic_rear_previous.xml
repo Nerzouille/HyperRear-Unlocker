@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: MIT
      Copyright (c) 2026 Nerzouille
-     Path data from Material Symbols Rounded (Apache-2.0, Google). -->
+     Previous: mirror of ic_rear_next (drawn for HyperRear).
+     Generated from rounded polygons in a 960-unit square: corners rounded 56, bar ends 40. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <group android:translateY="960">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M220-280v-400q0-17 11.5-28.5T260-720q17 0 28.5 11.5T300-680v400q0 17-11.5 28.5T260-240q-17 0-28.5-11.5T220-280Zm458-1L430-447q-9-6-13.5-14.5T412-480q0-10 4.5-18.5T430-513l248-166q5-4 11-5t11-1q16 0 28 11t12 29v330q0 18-12 29t-28 11q-5 0-11-1t-11-5Z" />
-    </group>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M740.0,664.0Q740.0,720.0 689.5,695.9L300.0,510.0L300.0,680.0Q300.0,720.0 260.0,720.0L260.0,720.0Q220.0,720.0 220.0,680.0L220.0,280.0Q220.0,240.0 260.0,240.0L260.0,240.0Q300.0,240.0 300.0,280.0L300.0,450.0L689.5,264.1Q740.0,240.0 740.0,296.0Z" />
 </vector>

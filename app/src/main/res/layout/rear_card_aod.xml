@@ -33,6 +33,9 @@
             android:importantForAccessibility="no"
             android:scaleType="fitCenter" />
 
+        <!-- Medium weight: subscreencenter renders textStyle="bold", fontFamily="sans-serif-medium" and
+             textFontWeight at the system font's regular weight; only the variable font's wght axis takes
+             (checked on the device, 2026-12-11). -->
         <android.widget.TextView
             android:id="@+id/rear_title"
             android:layout_width="match_parent"
@@ -44,9 +47,10 @@
             android:shadowDy="1"
             android:shadowRadius="8"
             android:singleLine="true"
+            android:fontVariationSettings="'wght' 500"
+            android:includeFontPadding="false"
             android:textColor="#FFFFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textSize="21sp" />
 
         <android.widget.TextView
             android:id="@+id/rear_artist"
@@ -58,7 +62,8 @@
             android:shadowDy="1"
             android:shadowRadius="8"
             android:singleLine="true"
-            android:textColor="#A6FFFFFF"
+            android:includeFontPadding="false"
+            android:textColor="#8CFFFFFF"
             android:textSize="14sp" />
     </LinearLayout>
 </FrameLayout>

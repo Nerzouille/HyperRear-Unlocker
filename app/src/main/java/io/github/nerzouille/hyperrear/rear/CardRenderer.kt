@@ -253,6 +253,8 @@ object CardRenderer {
                     }
             }
         setViewVisibility(id, View.VISIBLE)
+        // Its spacer: the four buttons then spread evenly over the column.
+        setViewVisibility(R.id.rear_extra_space, View.VISIBLE)
         setOnClickPendingIntent(id, intent)
     }
 
