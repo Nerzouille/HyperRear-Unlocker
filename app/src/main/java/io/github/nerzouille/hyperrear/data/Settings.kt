@@ -24,6 +24,7 @@ data class AppRules(
 }
 
 data class CardOptions(
+    val extraButton: Boolean = false,
     val showTime: Boolean = false,
 )
 
@@ -35,6 +36,7 @@ class Settings(
     private object Keys {
         val enabled = booleanPreferencesKey("enabled")
         val debugLogging = booleanPreferencesKey("debug_logging")
+        val extraButton = booleanPreferencesKey("extra_button")
         val showTime = booleanPreferencesKey("show_time")
         val turnedOn = stringSetPreferencesKey("apps_turned_on")
         val turnedOff = stringSetPreferencesKey("apps_turned_off")
@@ -44,6 +46,9 @@ class Settings(
     val enabled: Flow<Boolean> = store.data.map { it[Keys.enabled] ?: true }.distinctUntilChanged()
     val debugLogging: Flow<Boolean> = store.data.map { it[Keys.debugLogging] ?: false }.distinctUntilChanged()
 
+    /** Extra card button for a like, shuffle or repeat custom action of the session. Off by default. */
+    val extraButton: Flow<Boolean> = store.data.map { it[Keys.extraButton] ?: false }.distinctUntilChanged()
+
     /** Elapsed / total time on the card. Off by default. */
     val showTime: Flow<Boolean> = store.data.map { it[Keys.showTime] ?: false }.distinctUntilChanged()
 
@@ -52,6 +57,7 @@ class Settings(
         store.data
             .map {
                 CardOptions(
+                    extraButton = it[Keys.extraButton] ?: false,
                     showTime = it[Keys.showTime] ?: false,
                 )
             }.distinctUntilChanged()
@@ -69,6 +75,10 @@ class Settings(
 
     suspend fun setDebugLogging(value: Boolean) {
         store.edit { it[Keys.debugLogging] = value }
+    }
+
+    suspend fun setExtraButton(value: Boolean) {
+        store.edit { it[Keys.extraButton] = value }
     }
 
     suspend fun setShowTime(value: Boolean) {

@@ -210,6 +210,80 @@
                 android:contentDescription="@string/action_next"
                 android:padding="8dp"
                 android:src="@drawable/ic_rear_next" />
+
+            <!-- Optional extra button (setting, off by default): at most one of these is VISIBLE, for the session's
+                 like, shuffle or repeat custom action and its mode. Fixed icons toggled by visibility, like play and
+                 pause: no image setter may run on them. All GONE: the row is the four buttons above. -->
+
+            <android.widget.ImageView
+                android:id="@+id/rear_extra_like"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_like"
+                android:padding="10dp"
+                android:src="@drawable/ic_rear_favorite"
+                android:visibility="gone" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_extra_liked"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_unlike"
+                android:padding="10dp"
+                android:src="@drawable/ic_rear_favorite_filled"
+                android:visibility="gone" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_extra_shuffle"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_shuffle"
+                android:padding="10dp"
+                android:src="@drawable/ic_rear_shuffle"
+                android:visibility="gone" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_extra_shuffle_on"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_shuffle"
+                android:padding="10dp"
+                android:src="@drawable/ic_rear_shuffle_on"
+                android:visibility="gone" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_extra_repeat"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_repeat"
+                android:padding="10dp"
+                android:src="@drawable/ic_rear_repeat"
+                android:visibility="gone" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_extra_repeat_on"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_repeat"
+                android:padding="10dp"
+                android:src="@drawable/ic_rear_repeat_on"
+                android:visibility="gone" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_extra_repeat_one"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/action_repeat"
+                android:padding="10dp"
+                android:src="@drawable/ic_rear_repeat_one_on"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

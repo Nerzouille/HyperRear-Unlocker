@@ -41,6 +41,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val app = context.applicationContext as HyperRearApp
     val enabled by app.settings.enabled.collectAsStateWithLifecycle(initialValue = true)
+    val extraButton by app.settings.extraButton.collectAsStateWithLifecycle(initialValue = false)
     val showTime by app.settings.showTime.collectAsStateWithLifecycle(initialValue = false)
     val status by RearState.status.collectAsStateWithLifecycle()
 
@@ -232,8 +233,18 @@ fun HomeScreen(
                 summary = stringResource(R.string.home_show_time_summary),
                 checked = showTime,
                 onCheckedChange = { value -> app.appScope.launch { app.settings.setShowTime(value) } },
-                shape = groupShape(0, 1),
+                shape = groupShape(0, 2),
                 icon = R.drawable.ic_schedule,
+            )
+        }
+        item(key = "extra_button") {
+            SwitchItem(
+                title = stringResource(R.string.home_extra_button),
+                summary = stringResource(R.string.home_extra_button_summary),
+                checked = extraButton,
+                onCheckedChange = { value -> app.appScope.launch { app.settings.setExtraButton(value) } },
+                shape = groupShape(1, 2),
+                icon = R.drawable.ic_rear_favorite,
             )
         }
         sectionTitle(R.string.home_section_more)

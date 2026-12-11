@@ -16,9 +16,23 @@ class ActionReceiver : BroadcastReceiver() {
         private const val PREVIOUS = "io.github.nerzouille.hyperrear.action.PREVIOUS"
         private const val PLAY_PAUSE = "io.github.nerzouille.hyperrear.action.PLAY_PAUSE"
         private const val NEXT = "io.github.nerzouille.hyperrear.action.NEXT"
+        private const val CUSTOM = "io.github.nerzouille.hyperrear.action.CUSTOM"
+        private const val EXTRA_CUSTOM_ACTION = "custom_action"
 
         fun intents(context: Context): Triple<PendingIntent, PendingIntent, PendingIntent> =
             Triple(pending(context, PREVIOUS, 1), pending(context, PLAY_PAUSE, 2), pending(context, NEXT, 3))
+
+        /** The extra button: carries the session's custom action string. Updated in place for each card. */
+        fun custom(
+            context: Context,
+            action: String,
+        ): PendingIntent =
+            PendingIntent.getBroadcast(
+                context,
+                4,
+                Intent(context, ActionReceiver::class.java).setAction(CUSTOM).putExtra(EXTRA_CUSTOM_ACTION, action),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
 
         private fun pending(
             context: Context,
@@ -47,6 +61,18 @@ class ActionReceiver : BroadcastReceiver() {
             PREVIOUS -> controls.skipToPrevious()
             NEXT -> controls.skipToNext()
             PLAY_PAUSE -> if (TrackInfo.isPlaying(controller.playbackState)) controls.pause() else controls.play()
+
+            CUSTOM -> {
+                // Sent only if the session still offers it, with the extras it declared.
+                val action = intent.getStringExtra(EXTRA_CUSTOM_ACTION)
+                val custom = controller.playbackState?.customActions?.firstOrNull { it.action == action }
+                if (custom == null) {
+                    Log.d { "Custom action $action no longer offered by ${controller.packageName}" }
+                    return
+                }
+                controls.sendCustomAction(custom, custom.extras)
+            }
+
             else -> return
         }
         Log.d { "Action ${intent.action?.substringAfterLast('.')} -> ${controller.packageName}" }

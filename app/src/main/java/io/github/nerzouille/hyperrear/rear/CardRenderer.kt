@@ -30,6 +30,7 @@ import androidx.palette.graphics.Palette
 import io.github.nerzouille.hyperrear.Log
 import io.github.nerzouille.hyperrear.R
 import io.github.nerzouille.hyperrear.media.Buttons
+import io.github.nerzouille.hyperrear.media.ExtraAction
 import io.github.nerzouille.hyperrear.media.PlaybackTime
 import org.json.JSONObject
 import kotlin.math.PI
@@ -46,6 +47,8 @@ class CardContent(
     val buttons: Buttons,
     /** Elapsed / total, or null to hide it (live stream, unknown position, speed other than 1×). */
     val time: PlaybackTime?,
+    /** The extra button, or null for none (setting off, or no known custom action). */
+    val extra: ExtraAction?,
 )
 
 class CardIntents(
@@ -53,6 +56,8 @@ class CardIntents(
     val previous: PendingIntent,
     val playPause: PendingIntent,
     val next: PendingIntent,
+    /** Sends [CardContent.extra]'s action; null when there is no extra button. */
+    val custom: PendingIntent?,
 )
 
 class RenderedCard(
@@ -239,6 +244,7 @@ object CardRenderer {
                 setOnClickPendingIntent(R.id.rear_play, intents.playPause)
                 setOnClickPendingIntent(R.id.rear_pause, intents.playPause)
                 setOnClickPendingIntent(R.id.rear_next, intents.next)
+                bindExtra(content.extra, intents.custom)
             }
         val aodViews =
             RemoteViews(context.packageName, R.layout.rear_card_aod).apply {
@@ -304,6 +310,27 @@ object CardRenderer {
             setTextViewText(R.id.rear_artist, content.artist)
         }
         setBitmapOrHide(R.id.rear_cover, cover)
+    }
+
+    /** Shows the one pre-placed icon for the extra action and its mode; every extra view is GONE by default. */
+    private fun RemoteViews.bindExtra(
+        extra: ExtraAction?,
+        intent: PendingIntent?,
+    ) {
+        if (extra == null || intent == null) return
+        val id =
+            when (extra.kind) {
+                ExtraAction.Kind.LIKE -> if (extra.state == ExtraAction.State.ON) R.id.rear_extra_liked else R.id.rear_extra_like
+                ExtraAction.Kind.SHUFFLE -> if (extra.state == ExtraAction.State.ON) R.id.rear_extra_shuffle_on else R.id.rear_extra_shuffle
+                ExtraAction.Kind.REPEAT ->
+                    when (extra.state) {
+                        ExtraAction.State.ON -> R.id.rear_extra_repeat_on
+                        ExtraAction.State.ONE -> R.id.rear_extra_repeat_one
+                        else -> R.id.rear_extra_repeat
+                    }
+            }
+        setViewVisibility(id, View.VISIBLE)
+        setOnClickPendingIntent(id, intent)
     }
 
     /** rv only: a clock ticking in AOD would keep waking the rear screen. Both time views are GONE by default. */

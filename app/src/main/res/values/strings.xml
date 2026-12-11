@@ -9,6 +9,10 @@
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_next">Next</string>
+    <string name="action_like">Like</string>
+    <string name="action_unlike">Remove like</string>
+    <string name="action_shuffle">Shuffle</string>
+    <string name="action_repeat">Repeat</string>
     <!-- Rear card time: elapsed, then total duration, e.g. "1:23 / 3:45". -->
     <string name="card_time">%1$s / %2$s</string>
     <string name="channel_name">Rear screen card</string>
@@ -50,6 +54,8 @@
     <string name="home_section_card">Card</string>
     <string name="home_show_time">Show time</string>
     <string name="home_show_time_summary">Elapsed and total time beside the cover</string>
+    <string name="home_extra_button">Extra button</string>
+    <string name="home_extra_button_summary">Like, shuffle or repeat on the card, when the app offers one</string>
     <string name="home_apps">Apps</string>
     <string name="home_apps_summary">Choose which media apps get the card</string>
     <string name="home_about">About</string>

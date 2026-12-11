@@ -230,7 +230,9 @@ still too.
   - Artist `TextView`, 14 sp, `#A6FFFFFF`, single line, ellipsize end.
   - Both texts: shadow `#80000000`, dy 1, radius 8. Cover, title and artist share one left edge.
   - Button row 6 dp below, horizontal, equal weights: previous (44 dp tall), play and pause (52 dp, one of them
-    `GONE`), next (44 dp); padding 8 dp, white icons, `contentDescription` set.
+    `GONE`), next (44 dp); padding 8 dp, white icons, `contentDescription` set. Then the extra button slot: seven
+    pre-placed `ImageView`s (44 dp, padding 10 dp, all `GONE`): like / liked, shuffle / shuffle on, repeat / repeat on /
+    repeat one, Material Symbols Rounded. At most one is made `VISIBLE`; the row then has five equal cells.
 
 ### Layout `rvAOD` (screen off)
 
@@ -256,8 +258,16 @@ still too.
   art, then posts without and reposts when art arrives. Covers are compared by an 8×8 thumbnail hash.
 - Repost key: package, track id (MEDIA_ID, else title|artist|album), title, artist, playing, cover hash, buttons,
   time (`PlaybackTime`: running base or paused position, plus duration; snapped to the rendering or posted card's
-  value within 2 s, so position updates and a buffering clock's drift never repost). Callbacks are
+  value within 2 s, so position updates and a buffering clock's drift never repost), extra button. Callbacks are
   coalesced for 150 ms; a stopped/empty session gets 1.5 s of grace before the card is withdrawn.
+- Extra button (Home › Card › "Extra button", off by default): one of the session's `PlaybackState.customActions`
+  recognised as like, shuffle or repeat (priority in that order) from words in its action string, label and its
+  icon's resource name in the source app (`ExtraAction`); its mode (liked, on, off, repeat one) from the same text,
+  plain icon when unclear. Unknown actions are ignored. A click broadcasts the action string to `ActionReceiver`,
+  which sends it with `sendCustomAction(customAction, extras)` only if the session still offers it. With debug
+  logging, every change of a session's custom actions is logged ("Custom actions …"). Metrolist offers
+  `TOGGLE_LIKE` ("Remove from favorites" / heart icon), `TOGGLE_REPEAT` ("Repeat mode off"), `TOGGLE_SHUFFLE`
+  ("Shuffle", no mode in the text), `TOGGLE_START_RADIO`, `ADD_TO_TARGET_PLAYLIST`.
 - Listener rebind: `onListenerDisconnected()` cleans up then calls `requestRebind` (does nothing without access);
   the app checks 2 s after its process starts and requests one rebind if access is granted but the listener is
   still disconnected; Home also asks on resume. One request per event, never a loop; the red Home row (toggle

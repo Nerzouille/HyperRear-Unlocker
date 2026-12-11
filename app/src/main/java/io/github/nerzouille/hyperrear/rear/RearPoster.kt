@@ -8,10 +8,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.drawable.Icon
 import android.media.session.MediaController
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +27,7 @@ import io.github.nerzouille.hyperrear.data.AppRules
 import io.github.nerzouille.hyperrear.data.CardOptions
 import io.github.nerzouille.hyperrear.data.NativeApps
 import io.github.nerzouille.hyperrear.media.Buttons
+import io.github.nerzouille.hyperrear.media.ExtraAction
 import io.github.nerzouille.hyperrear.media.PlaybackTime
 import io.github.nerzouille.hyperrear.media.SessionTracker
 import io.github.nerzouille.hyperrear.media.TrackInfo
@@ -82,6 +85,7 @@ class RearPoster(
         val coverId: Int?,
         val buttons: Buttons,
         val time: PlaybackTime?,
+        val extra: ExtraAction?,
     ) {
         fun sameTrack(other: CardKey?) = other != null && packageName == other.packageName && trackId == other.trackId
 
@@ -107,6 +111,8 @@ class RearPoster(
     private var enabled = false
     private var rules = AppRules()
     private var options = CardOptions()
+    private val appResources = HashMap<String, Resources?>()
+    private var loggedCustomActions: String? = null
     private var started = false
 
     private var postedKey: CardKey? = null
@@ -217,8 +223,10 @@ class RearPoster(
 
         // With the time off it stays null: position changes and seeks then never repost.
         val rawTime = if (options.showTime) PlaybackTime.of(metadata, state, playing) else null
+        // Matched even with the setting off: the debug log then still lists the session's custom actions.
+        val extra = extraAction(packageName, state).takeIf { options.extraButton }
         val trackOnly =
-            CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons, null)
+            CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons, null, extra)
         // Within tolerance of the card being rendered or shown, the time is theirs: position updates and the
         // drift of a buffering clock never repost.
         val time =
@@ -250,7 +258,7 @@ class RearPoster(
             return
         }
         holding = false
-        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time))
+        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time, extra))
     }
 
     private fun idle() {
@@ -266,7 +274,8 @@ class RearPoster(
         renderingKey = key
         renderJob?.cancel()
         val open = controller.sessionActivity ?: sourceNotification(key.packageName)?.contentIntent ?: launchIntent(key.packageName)
-        val intents = CardIntents(open, actionIntents.first, actionIntents.second, actionIntents.third)
+        val custom = key.extra?.let { ActionReceiver.custom(context, it.action) }
+        val intents = CardIntents(open, actionIntents.first, actionIntents.second, actionIntents.third, custom)
         renderJob =
             scope.launch {
                 val card =
@@ -343,6 +352,7 @@ class RearPoster(
             previous.coverId != key.coverId -> "cover"
             previous.buttons != key.buttons -> "buttons"
             previous.time != key.time -> "time"
+            previous.extra != key.extra -> "extra button"
             else -> "text"
         }
 
@@ -358,6 +368,30 @@ class RearPoster(
         holding = false
         RearState.controller = null
         RearState.setStatus(status)
+    }
+
+    /** The extra button for the session's custom actions; logs them whenever they change (the matching inventory). */
+    private fun extraAction(
+        packageName: String,
+        state: PlaybackState?,
+    ): ExtraAction? {
+        val resources =
+            appResources.getOrPut(packageName) {
+                try {
+                    context.packageManager.getResourcesForApplication(packageName)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        val extra = ExtraAction.find(state, resources)
+        if (Log.enabled) {
+            val described = "$packageName: ${ExtraAction.describe(state, resources)}"
+            if (described != loggedCustomActions) {
+                loggedCustomActions = described
+                Log.d { "Custom actions $described -> extra=$extra" }
+            }
+        }
+        return extra
     }
 
     private fun label(packageName: String): String =
