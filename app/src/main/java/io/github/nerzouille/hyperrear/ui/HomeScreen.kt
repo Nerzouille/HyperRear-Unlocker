@@ -6,7 +6,21 @@ package io.github.nerzouille.hyperrear.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +36,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nerzouille.hyperrear.HyperRearApp
 import io.github.nerzouille.hyperrear.R
+import io.github.nerzouille.hyperrear.data.CardStyleId
 import io.github.nerzouille.hyperrear.rear.CardStatus
 import io.github.nerzouille.hyperrear.rear.RearState
 import io.github.nerzouille.hyperrear.ui.components.SettingsItem
@@ -43,6 +58,8 @@ fun HomeScreen(
     val enabled by app.settings.enabled.collectAsStateWithLifecycle(initialValue = true)
     val extraButton by app.settings.extraButton.collectAsStateWithLifecycle(initialValue = false)
     val showTime by app.settings.showTime.collectAsStateWithLifecycle(initialValue = false)
+    val cardStyle by app.settings.cardStyle.collectAsStateWithLifecycle(initialValue = CardStyleId.DEFAULT)
+    var choosingStyle by remember { mutableStateOf(false) }
     val status by RearState.status.collectAsStateWithLifecycle()
 
     // System state can change in Settings while we're away: read it again on every resume.
@@ -227,13 +244,22 @@ fun HomeScreen(
         }
 
         sectionTitle(R.string.home_section_card)
+        item(key = "card_style") {
+            SettingsItem(
+                title = stringResource(R.string.home_card_style),
+                summary = stringResource(cardStyle.label),
+                icon = R.drawable.ic_palette,
+                shape = groupShape(0, 3),
+                onClick = { choosingStyle = true },
+            )
+        }
         item(key = "show_time") {
             SwitchItem(
                 title = stringResource(R.string.home_show_time),
                 summary = stringResource(R.string.home_show_time_summary),
                 checked = showTime,
                 onCheckedChange = { value -> app.appScope.launch { app.settings.setShowTime(value) } },
-                shape = groupShape(0, 2),
+                shape = groupShape(1, 3),
                 icon = R.drawable.ic_schedule,
             )
         }
@@ -243,7 +269,7 @@ fun HomeScreen(
                 summary = stringResource(R.string.home_extra_button_summary),
                 checked = extraButton,
                 onCheckedChange = { value -> app.appScope.launch { app.settings.setExtraButton(value) } },
-                shape = groupShape(1, 2),
+                shape = groupShape(2, 3),
                 icon = R.drawable.ic_rear_favorite,
             )
         }
@@ -268,4 +294,64 @@ fun HomeScreen(
             )
         }
     }
+    if (choosingStyle) {
+        CardStyleDialog(
+            selected = cardStyle,
+            onSelect = { style ->
+                choosingStyle = false
+                app.appScope.launch { app.settings.setCardStyle(style) }
+            },
+            onDismiss = { choosingStyle = false },
+        )
+    }
+}
+
+private val CardStyleId.label: Int
+    get() =
+        when (this) {
+            CardStyleId.GLOW -> R.string.card_style_glow
+        }
+
+private val CardStyleId.description: Int
+    get() =
+        when (this) {
+            CardStyleId.GLOW -> R.string.card_style_glow_summary
+        }
+
+@Composable
+private fun CardStyleDialog(
+    selected: CardStyleId,
+    onSelect: (CardStyleId) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_card_style)) },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                CardStyleId.entries.forEach { style ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = style == selected, role = Role.RadioButton, onClick = { onSelect(style) })
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = style == selected, onClick = null)
+                        Column(Modifier.padding(start = 16.dp)) {
+                            Text(stringResource(style.label), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(style.description),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }

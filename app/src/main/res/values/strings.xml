@@ -52,6 +52,9 @@
     <string name="status_card_native">%1$s uses Xiaomi\'s native card</string>
     <string name="status_card_disabled">Turned off for %1$s</string>
     <string name="home_section_card">Card</string>
+    <string name="home_card_style">Card style</string>
+    <string name="card_style_glow">Glow</string>
+    <string name="card_style_glow_summary">Deep tint of the cover\'s main color, with a vivid glow and a soft accent</string>
     <string name="home_show_time">Show time</string>
     <string name="home_show_time_summary">Elapsed and total time beside the cover</string>
     <string name="home_extra_button">Extra button</string>
@@ -76,6 +79,8 @@
     <string name="about_license_summary">MIT</string>
     <string name="about_credits">Icons</string>
     <string name="about_credits_summary">Material Symbols by Google, Apache License 2.0</string>
+    <string name="about_credits_colors">Card colors</string>
+    <string name="about_credits_colors_summary">Material Color Utilities by Google, Apache License 2.0</string>
     <string name="about_debug">Debug logging</string>
     <string name="about_debug_summary">Writes details to logcat under the tag HyperRear</string>
     <string name="about_device">Made for the Xiaomi rear screen</string>

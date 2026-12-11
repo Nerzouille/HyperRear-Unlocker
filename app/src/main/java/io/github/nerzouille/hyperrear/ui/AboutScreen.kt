@@ -45,7 +45,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_version),
                 summary = BuildConfig.VERSION_NAME,
                 icon = R.drawable.ic_info,
-                shape = groupShape(0, 4),
+                shape = groupShape(0, 5),
             )
         }
         item(key = "source") {
@@ -53,7 +53,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_source),
                 summary = sourceUrl.removePrefix("https://"),
                 icon = R.drawable.ic_code,
-                shape = groupShape(1, 4),
+                shape = groupShape(1, 5),
                 trailing = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
                 onClick = { SystemChecks.openUrl(context, sourceUrl) },
             )
@@ -63,7 +63,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_license),
                 summary = stringResource(R.string.about_license_summary),
                 icon = R.drawable.ic_gavel,
-                shape = groupShape(2, 4),
+                shape = groupShape(2, 5),
             )
         }
         item(key = "credits") {
@@ -71,7 +71,15 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_credits),
                 summary = stringResource(R.string.about_credits_summary),
                 icon = R.drawable.ic_music_note,
-                shape = groupShape(3, 4),
+                shape = groupShape(3, 5),
+            )
+        }
+        item(key = "credits_colors") {
+            SettingsItem(
+                title = stringResource(R.string.about_credits_colors),
+                summary = stringResource(R.string.about_credits_colors_summary),
+                icon = R.drawable.ic_palette,
+                shape = groupShape(4, 5),
             )
         }
         item(key = "device") {

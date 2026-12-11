@@ -6,6 +6,7 @@ package io.github.nerzouille.hyperrear.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -23,9 +24,25 @@ data class AppRules(
         if (NativeApps.isNative(packageName)) packageName in turnedOn else packageName !in turnedOff
 }
 
+/** The card's background style, stored by [key]. New styles are added here and in CardStyles. */
+enum class CardStyleId(
+    val key: String,
+) {
+    /** Dominant hue, a vivid main glow and a pastel accent (the original style). */
+    GLOW("glow"),
+    ;
+
+    companion object {
+        val DEFAULT = GLOW
+
+        fun of(key: String?): CardStyleId = entries.firstOrNull { it.key == key } ?: DEFAULT
+    }
+}
+
 data class CardOptions(
     val extraButton: Boolean = false,
     val showTime: Boolean = false,
+    val style: CardStyleId = CardStyleId.DEFAULT,
 )
 
 class Settings(
@@ -38,6 +55,7 @@ class Settings(
         val debugLogging = booleanPreferencesKey("debug_logging")
         val extraButton = booleanPreferencesKey("extra_button")
         val showTime = booleanPreferencesKey("show_time")
+        val cardStyle = stringPreferencesKey("card_style")
         val turnedOn = stringSetPreferencesKey("apps_turned_on")
         val turnedOff = stringSetPreferencesKey("apps_turned_off")
         val seen = stringSetPreferencesKey("apps_seen")
@@ -52,6 +70,8 @@ class Settings(
     /** Elapsed / total time on the card. Off by default. */
     val showTime: Flow<Boolean> = store.data.map { it[Keys.showTime] ?: false }.distinctUntilChanged()
 
+    val cardStyle: Flow<CardStyleId> = store.data.map { CardStyleId.of(it[Keys.cardStyle]) }.distinctUntilChanged()
+
     /** Everything that changes how the card looks, for the poster. */
     val cardOptions: Flow<CardOptions> =
         store.data
@@ -59,6 +79,7 @@ class Settings(
                 CardOptions(
                     extraButton = it[Keys.extraButton] ?: false,
                     showTime = it[Keys.showTime] ?: false,
+                    style = CardStyleId.of(it[Keys.cardStyle]),
                 )
             }.distinctUntilChanged()
     val rules: Flow<AppRules> =
@@ -83,6 +104,10 @@ class Settings(
 
     suspend fun setShowTime(value: Boolean) {
         store.edit { it[Keys.showTime] = value }
+    }
+
+    suspend fun setCardStyle(value: CardStyleId) {
+        store.edit { it[Keys.cardStyle] = value.key }
     }
 
     suspend fun setAppEnabled(

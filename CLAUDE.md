@@ -114,7 +114,7 @@ can't change after creation, so a different importance needs a new channel ID.
   - Every bitmap ≤ 256 px on its longest side.
   - Cover: 240×240 px ARGB_8888 = 230 400 B (84 dp at density 2.8125), rounded corners cut into the bitmap
     (radius 34 px) because RemoteViews can't clip.
-  - Background frames: 128×78 px = 39 936 B each, 5 frames = 199 680 B.
+  - Background frames: 128×78 px = 39 936 B each, 5 frames = 199 680 B, the same for every card style.
   - Playing: `rv` ≈ 430 KB (cover + 5 frames), `rvAOD` ≈ 270 KB (cover + frame 0), `pics` ≈ 230 KB (cover
     again), whole notification ≈ 930 KB (the `bitmaps=` figure in the debug log is this sum). Paused: `rv` is
     cover + frame 0 ≈ 270 KB, whole ≈ 770 KB. Keep `rv` ≲ 500 KB. (A 304 px cover in `rv`, 1 070 080 B in all,
@@ -158,7 +158,19 @@ can't change after creation, so a different importance needs a new channel ID.
 
 ## Final design (last approved build: keep exactly; the user said the colors are perfect)
 
-### Colors (from the cover, `androidx.palette:palette-ktx:1.0.0`)
+Card styles (Home › Card › "Card style", `CardStyleId` in `data/Settings.kt`): **Glow** (default, below). Each
+style is one object in `rear/style/` implementing `CardStyle`: it only returns background frames; layouts, view
+IDs and every hard rule are shared. `GlowBackground` paints the frames (`GlowColors`: top, base and `GlowLayer`s
+in slots LEFT/RIGHT). To add a style: a
+`CardStyleId` entry, an object, a line in `CardStyles.of`, its strings and the label in HomeScreen.
+
+**Greyscale (every style, `Graphite`):** if under 5% of the cover's pixels have HCT chroma ≥ 20 at tone 5–95, the
+background is neutral graphite: top HSV value 0.07, base 0.12, grey glows value 0.6 @0.8 (LEFT) and 0.82 @0.55
+(RIGHT), saturation 0. Styles log `colored=x%` to tune the threshold. Before this rule a black-and-white cover
+(Mariner 10) took a muddy brown-red from faint noise. HCT comes from Material Color Utilities, copied unchanged
+except the package into `mcu/`, original Apache headers kept.
+
+### Colors, style Glow (from the cover, `androidx.palette:palette-ktx:1.0.0`)
 
 HSV throughout. A swatch "has hue" if saturation ≥ 0.15 and 0.12 ≤ value ≤ 0.95.
 
@@ -378,6 +390,8 @@ Machine-specific setup (adb serial, SDK and JDK paths, proxy, memory limits, whe
   `SmartAssistant`). Crashes: `adb shell dumpsys dropbox --print system_app_crash`.
 - Build with JDK 21 and an Android SDK with platform `android-37.2`, passed as `JAVA_HOME` / `ANDROID_HOME`; never
   write `local.properties`.
+- Debug builds keep the last 20 source covers as PNG (`CardRenderer.dumpCover`), for offline color checks:
+  `adb shell run-as io.github.nerzouille.hyperrear.debug ls cache/covers`, then `adb exec-out run-as … cat …`.
 - Rear screen capture: `adb exec-out screencap -p -d <physical id>`; list ids with
   `adb shell dumpsys SurfaceFlinger --display-id`. Input to the rear screen: `adb shell input -d 1 ...` (ask the
   user first).

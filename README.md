@@ -79,6 +79,9 @@ The release APK is signed only if a `keystore.properties` file (git-ignored) sit
 
 - [Material Symbols](https://fonts.google.com/icons) by Google (Apache License 2.0): every icon in the app and on
   the card.
+- [Material Color Utilities](https://github.com/material-foundation/material-color-utilities) by Google (Apache
+  License 2.0): the HCT color math behind the card styles (`app/src/main/java/.../mcu/`, original
+  licence headers kept, package renamed).
 
 Xiaomi and HyperOS are trademarks of Xiaomi Inc. HyperRear is an independent project.
 

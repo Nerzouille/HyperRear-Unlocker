@@ -25,6 +25,7 @@ import io.github.nerzouille.hyperrear.Log
 import io.github.nerzouille.hyperrear.R
 import io.github.nerzouille.hyperrear.data.AppRules
 import io.github.nerzouille.hyperrear.data.CardOptions
+import io.github.nerzouille.hyperrear.data.CardStyleId
 import io.github.nerzouille.hyperrear.data.NativeApps
 import io.github.nerzouille.hyperrear.media.Buttons
 import io.github.nerzouille.hyperrear.media.ExtraAction
@@ -86,6 +87,7 @@ class RearPoster(
         val buttons: Buttons,
         val time: PlaybackTime?,
         val extra: ExtraAction?,
+        val style: CardStyleId,
     ) {
         fun sameTrack(other: CardKey?) = other != null && packageName == other.packageName && trackId == other.trackId
 
@@ -226,7 +228,7 @@ class RearPoster(
         // Matched even with the setting off: the debug log then still lists the session's custom actions.
         val extra = extraAction(packageName, state).takeIf { options.extraButton }
         val trackOnly =
-            CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons, null, extra)
+            CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons, null, extra, options.style)
         // Within tolerance of the card being rendered or shown, the time is theirs: position updates and the
         // drift of a buffering clock never repost.
         val time =
@@ -258,7 +260,7 @@ class RearPoster(
             return
         }
         holding = false
-        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time, extra))
+        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time, extra, options.style))
     }
 
     private fun idle() {
@@ -353,6 +355,7 @@ class RearPoster(
             previous.buttons != key.buttons -> "buttons"
             previous.time != key.time -> "time"
             previous.extra != key.extra -> "extra button"
+            previous.style != key.style -> "style"
             else -> "text"
         }
 
