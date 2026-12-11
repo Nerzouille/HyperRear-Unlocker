@@ -16,20 +16,18 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
-import android.service.notification.NotificationListenerService
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import io.github.nerzouille.hyperrear.Log
-import io.github.nerzouille.hyperrear.media.MediaListenerService
+import io.github.nerzouille.hyperrear.media.ListenerRebind
 
 /** Read-only checks and shortcuts into system settings for the Home screen. */
 object SystemChecks {
     private val stores = setOf("com.android.vending", "com.xiaomi.market", "com.xiaomi.mipicks")
 
-    fun listenerComponent(context: Context) = ComponentName(context, MediaListenerService::class.java)
+    fun listenerComponent(context: Context) = ListenerRebind.component(context)
 
-    fun hasNotificationAccess(context: Context): Boolean =
-        context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+    fun hasNotificationAccess(context: Context): Boolean = ListenerRebind.hasAccess(context)
 
     fun canPostNotifications(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
@@ -128,7 +126,7 @@ object SystemChecks {
     }
 
     fun requestRebind(context: Context) {
-        NotificationListenerService.requestRebind(listenerComponent(context))
+        ListenerRebind.request(context, "Home opened while disconnected")
     }
 
     fun openNotificationAccess(context: Context) {

@@ -244,6 +244,10 @@ still too.
   art, then posts without and reposts when art arrives. Covers are compared by an 8×8 thumbnail hash.
 - Repost key: package, track id (MEDIA_ID, else title|artist|album), title, artist, playing, cover hash. Callbacks are
   coalesced for 150 ms; a stopped/empty session gets 1.5 s of grace before the card is withdrawn.
+- Listener rebind: `onListenerDisconnected()` cleans up then calls `requestRebind` (does nothing without access);
+  the app checks 2 s after its process starts and requests one rebind if access is granted but the listener is
+  still disconnected; Home also asks on resume. One request per event, never a loop; the red Home row (toggle
+  access) stays as the fallback.
 - Channel `rear_card`, IMPORTANCE_LOW. A user swipe of our notification suppresses reposts until the track changes.
 - Home shows: notification access (+ restricted-settings hint when sideloaded), notifications permission, autostart
   (MIUI op 10008, read via hidden `AppOpsManager.checkOpNoThrow(int,int,String)`, allowed by hidden-API policy on

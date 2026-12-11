@@ -65,6 +65,13 @@ class MediaListenerService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         Log.d { "Listener disconnected" }
+        tearDown()
+        // The system unbinds a listener for its own reasons (memory, updates) and doesn't always come back while
+        // access is granted. A revoked access also lands here: ListenerRebind then does nothing.
+        ListenerRebind.request(this, "listener disconnected")
+    }
+
+    private fun tearDown() {
         tracker?.stop()
         poster?.stop()
         scope?.cancel()
@@ -76,7 +83,7 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
-        if (scope != null) onListenerDisconnected()
+        if (scope != null) tearDown()
         super.onDestroy()
     }
 
