@@ -41,6 +41,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val app = context.applicationContext as HyperRearApp
     val enabled by app.settings.enabled.collectAsStateWithLifecycle(initialValue = true)
+    val showTime by app.settings.showTime.collectAsStateWithLifecycle(initialValue = false)
     val status by RearState.status.collectAsStateWithLifecycle()
 
     // System state can change in Settings while we're away: read it again on every resume.
@@ -224,6 +225,17 @@ fun HomeScreen(
             )
         }
 
+        sectionTitle(R.string.home_section_card)
+        item(key = "show_time") {
+            SwitchItem(
+                title = stringResource(R.string.home_show_time),
+                summary = stringResource(R.string.home_show_time_summary),
+                checked = showTime,
+                onCheckedChange = { value -> app.appScope.launch { app.settings.setShowTime(value) } },
+                shape = groupShape(0, 1),
+                icon = R.drawable.ic_schedule,
+            )
+        }
         sectionTitle(R.string.home_section_more)
         item(key = "apps") {
             SettingsItem(

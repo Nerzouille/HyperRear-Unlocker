@@ -22,8 +22,10 @@ import androidx.core.graphics.scale
 import io.github.nerzouille.hyperrear.Log
 import io.github.nerzouille.hyperrear.R
 import io.github.nerzouille.hyperrear.data.AppRules
+import io.github.nerzouille.hyperrear.data.CardOptions
 import io.github.nerzouille.hyperrear.data.NativeApps
 import io.github.nerzouille.hyperrear.media.Buttons
+import io.github.nerzouille.hyperrear.media.PlaybackTime
 import io.github.nerzouille.hyperrear.media.SessionTracker
 import io.github.nerzouille.hyperrear.media.TrackInfo
 import kotlinx.coroutines.CancellationException
@@ -42,8 +44,9 @@ class SourceNotification(
 
 /**
  * Posts the one notification that carries the rear card, and reposts it only when what the card shows changes:
- * app, track, title, artist, play state or cover. Never on a timer, a seek or a position update, since every post
- * makes subscreencenter inflate the whole card again. Runs on the main thread; rendering runs on a worker.
+ * app, track, title, artist, play state, cover, buttons, or a seek (see [PlaybackTime.near]). Never on a timer or a
+ * position update, since every post makes subscreencenter inflate the whole card again. Runs on the main thread;
+ * rendering runs on a worker.
  */
 class RearPoster(
     private val context: Context,
@@ -65,6 +68,9 @@ class RearPoster(
         private const val IDLE_GRACE_MS = 1_500L
 
         private const val ARTWORK_MAX_PX = 512
+
+        // Dragging a seek bar sends a stream of positions: post once the position has held for this long.
+        private const val SEEK_SETTLE_MS = 500L
     }
 
     private data class CardKey(
@@ -75,8 +81,12 @@ class RearPoster(
         val playing: Boolean,
         val coverId: Int?,
         val buttons: Buttons,
+        val time: PlaybackTime?,
     ) {
         fun sameTrack(other: CardKey?) = other != null && packageName == other.packageName && trackId == other.trackId
+
+        /** Differs from [other] only by its time: a seek. */
+        fun onlyTimeDiffers(other: CardKey?) = other != null && time != other.time && copy(time = other.time) == other
     }
 
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
@@ -96,6 +106,7 @@ class RearPoster(
 
     private var enabled = false
     private var rules = AppRules()
+    private var options = CardOptions()
     private var started = false
 
     private var postedKey: CardKey? = null
@@ -103,6 +114,11 @@ class RearPoster(
     private var renderJob: Job? = null
     private var holding = false
     private var postsForTrack = 0
+
+    // A seek waiting to settle: the time it went to (null when the time is hidden), and since when (uptime).
+    private var seekPending = false
+    private var seekTime: PlaybackTime? = null
+    private var seekSince = 0L
 
     // The user swiped our notification away: no repost until the track changes.
     private var dismissedKey: CardKey? = null
@@ -143,9 +159,11 @@ class RearPoster(
     fun configure(
         enabled: Boolean,
         rules: AppRules,
+        options: CardOptions,
     ) {
         this.enabled = enabled
         this.rules = rules
+        this.options = options
         refresh()
     }
 
@@ -197,10 +215,34 @@ class RearPoster(
             return
         }
 
-        val key = CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons)
+        // With the time off it stays null: position changes and seeks then never repost.
+        val rawTime = if (options.showTime) PlaybackTime.of(metadata, state, playing) else null
+        val trackOnly =
+            CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons, null)
+        // Within tolerance of the card being rendered or shown, the time is theirs: position updates and the
+        // drift of a buffering clock never repost.
+        val time =
+            sequenceOf(renderingKey, postedKey)
+                .firstOrNull { it != null && it.sameTrack(trackOnly) && rawTime?.near(it.time) == true }
+                ?.time ?: rawTime
+        val key = trackOnly.copy(time = time)
         if (key == postedKey || key == renderingKey) return
         if (dismissedKey?.sameTrack(key) == true) return
         dismissedKey = null
+        if (key.onlyTimeDiffers(postedKey)) {
+            val sameSeek = if (time == null || seekTime == null) time == seekTime else time.near(seekTime)
+            if (!seekPending || !sameSeek) {
+                seekPending = true
+                seekTime = time
+                seekSince = now
+            }
+            if (now < seekSince + SEEK_SETTLE_MS) {
+                handler.postAtTime(evaluateRunnable, seekSince + SEEK_SETTLE_MS)
+                return
+            }
+        }
+        seekPending = false
+        seekTime = null
         if (!rearDisplay.isActive && key.sameTrack(postedKey)) {
             // In AOD every post re-inflates rvAOD and replays its slide-in: same-track changes wait for the screen.
             if (!holding) Log.d { "Holding same-track update while the rear display is off (playing=$playing)" }
@@ -208,7 +250,7 @@ class RearPoster(
             return
         }
         holding = false
-        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons))
+        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time))
     }
 
     private fun idle() {
@@ -300,6 +342,7 @@ class RearPoster(
             previous.playing != key.playing -> "play state"
             previous.coverId != key.coverId -> "cover"
             previous.buttons != key.buttons -> "buttons"
+            previous.time != key.time -> "time"
             else -> "text"
         }
 

@@ -19,6 +19,7 @@ import android.media.ThumbnailUtils
 import android.os.Bundle
 import android.os.Debug
 import android.os.SystemClock
+import android.text.format.DateUtils
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -29,6 +30,7 @@ import androidx.palette.graphics.Palette
 import io.github.nerzouille.hyperrear.Log
 import io.github.nerzouille.hyperrear.R
 import io.github.nerzouille.hyperrear.media.Buttons
+import io.github.nerzouille.hyperrear.media.PlaybackTime
 import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.abs
@@ -42,6 +44,8 @@ class CardContent(
     val cover: Bitmap?,
     val playing: Boolean,
     val buttons: Buttons,
+    /** Elapsed / total, or null to hide it (live stream, unknown position, speed other than 1×). */
+    val time: PlaybackTime?,
 )
 
 class CardIntents(
@@ -213,6 +217,8 @@ object CardRenderer {
         val views =
             RemoteViews(context.packageName, R.layout.rear_card).apply {
                 bindTrack(content, roundedCover)
+                // Null with the "Show time" setting off: both time views stay GONE.
+                bindTime(context, content.time)
                 if (moving) {
                     backgroundIds.forEachIndexed { index, id -> setBitmapOrHide(id, backgrounds?.get(index)) }
                 } else {
@@ -298,6 +304,29 @@ object CardRenderer {
             setTextViewText(R.id.rear_artist, content.artist)
         }
         setBitmapOrHide(R.id.rear_cover, cover)
+    }
+
+    /** rv only: a clock ticking in AOD would keep waking the rear screen. Both time views are GONE by default. */
+    private fun RemoteViews.bindTime(
+        context: Context,
+        time: PlaybackTime?,
+    ) {
+        val total = time?.let { DateUtils.formatElapsedTime(it.durationMs / 1000) }
+        when (time) {
+            null -> Unit
+
+            is PlaybackTime.Running -> {
+                // Chronometer formats its elapsed time into the single %s, the same way as formatElapsedTime.
+                setChronometer(R.id.rear_time, time.baseRealtimeMs, context.getString(R.string.card_time, "%s", total), true)
+                setViewVisibility(R.id.rear_time, View.VISIBLE)
+            }
+
+            is PlaybackTime.Still -> {
+                val elapsed = DateUtils.formatElapsedTime(time.positionMs / 1000)
+                setTextViewText(R.id.rear_time_still, context.getString(R.string.card_time, elapsed, total))
+                setViewVisibility(R.id.rear_time_still, View.VISIBLE)
+            }
+        }
     }
 
     private fun RemoteViews.setBitmapOrHide(

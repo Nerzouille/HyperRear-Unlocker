@@ -9,6 +9,8 @@
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_next">Next</string>
+    <!-- Rear card time: elapsed, then total duration, e.g. "1:23 / 3:45". -->
+    <string name="card_time">%1$s / %2$s</string>
     <string name="channel_name">Rear screen card</string>
     <string name="channel_description">Keeps the Now playing card on the rear screen. It must stay posted for the card to stay.</string>
     <string name="unknown_title">Now playing</string>
@@ -45,6 +47,9 @@
     <string name="status_card_active">Card active for %1$s</string>
     <string name="status_card_native">%1$s uses Xiaomi\'s native card</string>
     <string name="status_card_disabled">Turned off for %1$s</string>
+    <string name="home_section_card">Card</string>
+    <string name="home_show_time">Show time</string>
+    <string name="home_show_time_summary">Elapsed and total time beside the cover</string>
     <string name="home_apps">Apps</string>
     <string name="home_apps_summary">Choose which media apps get the card</string>
     <string name="home_about">About</string>

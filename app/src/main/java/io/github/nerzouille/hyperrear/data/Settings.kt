@@ -23,6 +23,10 @@ data class AppRules(
         if (NativeApps.isNative(packageName)) packageName in turnedOn else packageName !in turnedOff
 }
 
+data class CardOptions(
+    val showTime: Boolean = false,
+)
+
 class Settings(
     context: Context,
 ) {
@@ -31,6 +35,7 @@ class Settings(
     private object Keys {
         val enabled = booleanPreferencesKey("enabled")
         val debugLogging = booleanPreferencesKey("debug_logging")
+        val showTime = booleanPreferencesKey("show_time")
         val turnedOn = stringSetPreferencesKey("apps_turned_on")
         val turnedOff = stringSetPreferencesKey("apps_turned_off")
         val seen = stringSetPreferencesKey("apps_seen")
@@ -38,6 +43,18 @@ class Settings(
 
     val enabled: Flow<Boolean> = store.data.map { it[Keys.enabled] ?: true }.distinctUntilChanged()
     val debugLogging: Flow<Boolean> = store.data.map { it[Keys.debugLogging] ?: false }.distinctUntilChanged()
+
+    /** Elapsed / total time on the card. Off by default. */
+    val showTime: Flow<Boolean> = store.data.map { it[Keys.showTime] ?: false }.distinctUntilChanged()
+
+    /** Everything that changes how the card looks, for the poster. */
+    val cardOptions: Flow<CardOptions> =
+        store.data
+            .map {
+                CardOptions(
+                    showTime = it[Keys.showTime] ?: false,
+                )
+            }.distinctUntilChanged()
     val rules: Flow<AppRules> =
         store.data
             .map { AppRules(it[Keys.turnedOn].orEmpty(), it[Keys.turnedOff].orEmpty()) }
@@ -52,6 +69,10 @@ class Settings(
 
     suspend fun setDebugLogging(value: Boolean) {
         store.edit { it[Keys.debugLogging] = value }
+    }
+
+    suspend fun setShowTime(value: Boolean) {
+        store.edit { it[Keys.showTime] = value }
     }
 
     suspend fun setAppEnabled(

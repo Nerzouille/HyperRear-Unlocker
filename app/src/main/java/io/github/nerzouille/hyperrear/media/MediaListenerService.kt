@@ -59,7 +59,9 @@ class MediaListenerService : NotificationListenerService() {
             Log.w("Media sessions refused", e)
         }
         scope.launch {
-            combine(settings.enabled, settings.rules, ::Pair).collect { (enabled, rules) -> poster.configure(enabled, rules) }
+            combine(settings.enabled, settings.rules, settings.cardOptions, ::Triple).collect { (enabled, rules, options) ->
+                poster.configure(enabled, rules, options)
+            }
         }
     }
 

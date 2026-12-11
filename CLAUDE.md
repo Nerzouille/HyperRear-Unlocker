@@ -117,12 +117,14 @@ can't change after creation, so a different importance needs a new channel ID.
   - Background frames: 128×78 px = 39 936 B each, 5 frames = 199 680 B.
   - Playing: `rv` ≈ 430 KB (cover + 5 frames), `rvAOD` ≈ 270 KB (cover + frame 0), `pics` ≈ 230 KB (cover
     again), whole notification ≈ 930 KB (the `bitmaps=` figure in the debug log is this sum). Paused: `rv` is
-    cover + frame 0 ≈ 270 KB, whole ≈ 770 KB. Keep `rv` ≲ 500 KB. A single `Bitmap` object reused in several
-    views is parcelled once per RemoteViews. The binder transaction itself is only ~13 KB: Android sends the
-    bitmaps out of band in shared memory.
+    cover + frame 0 ≈ 270 KB, whole ≈ 770 KB. Keep `rv` ≲ 500 KB. (A 304 px cover in `rv`, 1 070 080 B in all,
+    also posted fine on 2026-12-11, for a larger-cover layout the user then rejected.) A single `Bitmap` object reused in several views is parcelled once per RemoteViews. The binder
+    transaction itself is only ~13 KB: Android sends the bitmaps out of band in shared memory.
   - Convert `Bitmap.Config.HARDWARE` sources to `ARGB_8888` before drawing or running Palette.
-- **Repost only when the content key changes.** The key is (media id, is playing, cover loaded). Never repost on
-  a timer, on seeks or on position updates. While a cover is loading, wait for it (or its failure) before the
+- **Repost only when the content key changes** (full list under Behaviour decisions). Never repost on a timer or
+  on position updates. A seek reposts once: the time on the card is in the key, snapped to the posted value while
+  within 2 s of it, and a time-only change waits until the position has held for 500 ms (a dragged seek bar posts
+  once). While a cover is loading, wait for it (or its failure) before the
   first post of a track. Read `isPlaying` at post time: during a track change the player is briefly not playing
   while buffering, so a track change can post twice (paused, then playing); that is expected.
 - **Every post is a fresh inflate.** subscreencenter always calls `RemoteViews.apply()` on every post and never
@@ -212,8 +214,18 @@ still too.
   RemoteViews (an unsupported setter crashes subscreencenter in a loop). Reason: a running flipper keeps
   subscreencenter redrawing the whole rear window at the display rate (see Performance).
 - Content `LinearLayout` vertical, `marginStart 105dp`, gravity start|center_vertical, padding 16dp
-  start/end, 6dp top/bottom:
-  - Cover `ImageView` 84×84 dp, `fitCenter`.
+  start/end, 6dp top/bottom. **Never change this layout without asking the user first** (a larger-cover variant
+  was built unasked and reverted on 2026-12-11):
+  - Cover row, horizontal, gravity bottom:
+    - Cover `ImageView` 84×84 dp, `fitCenter`.
+    - Time, 12 dp after the cover, weight 1, 13 sp, `#A6FFFFFF`, tabular digits, same shadow, "1:23 / 3:45"
+      (`R.string.card_time`). Playing: `<android.widget.Chronometer>` `rear_time` via `setChronometer(base, "%s / 3:45",
+      true)`, counting by itself. Paused: `rear_time_still`, a `TextView` with fixed text: a stopped Chronometer
+      recomputes its text from its base on every inflate, and subscreencenter re-inflates the stored card later.
+      Both `GONE` when the time is hidden: Home › Card › "Show time" off (the default; the time is then out of the
+      repost key, so seeks never repost), unknown duration (live streams), unknown position, or a playback speed
+      other than 1× (a Chronometer only counts at 1×). Not in `rvAOD`. There was no room for a row of its own:
+      the card is ~205 of 212 dp tall.
   - Title `TextView`, 8 dp above, 18 sp bold, `#FFFFFFFF`, single line, ellipsize end.
   - Artist `TextView`, 14 sp, `#A6FFFFFF`, single line, ellipsize end.
   - Both texts: shadow `#80000000`, dy 1, radius 8. Cover, title and artist share one left edge.
@@ -242,7 +254,9 @@ still too.
 - Cover: metadata bitmap (ART, ALBUM_ART, DISPLAY_ICON), else a local `*_ART_URI`, else the source app's notification
   large icon (only if its title matches the track), else a neutral note placeholder. A new track waits up to 800 ms for
   art, then posts without and reposts when art arrives. Covers are compared by an 8×8 thumbnail hash.
-- Repost key: package, track id (MEDIA_ID, else title|artist|album), title, artist, playing, cover hash. Callbacks are
+- Repost key: package, track id (MEDIA_ID, else title|artist|album), title, artist, playing, cover hash, buttons,
+  time (`PlaybackTime`: running base or paused position, plus duration; snapped to the rendering or posted card's
+  value within 2 s, so position updates and a buffering clock's drift never repost). Callbacks are
   coalesced for 150 ms; a stopped/empty session gets 1.5 s of grace before the card is withdrawn.
 - Listener rebind: `onListenerDisconnected()` cleans up then calls `requestRebind` (does nothing without access);
   the app checks 2 s after its process starts and requests one rebind if access is granted but the listener is
@@ -336,8 +350,9 @@ The cost is in subscreencenter, not in HyperRear. Measured with `dumpsys gfxinfo
   to stay.
 - No beat sync or audio-reactive motion: nothing can be animated after inflation, and the flipper restarts on
   each post.
-- No live progress bar: repost on every position change would re-inflate and replay everything.
-- Play/pause state changes need a repost (fresh inflate, flipper restarts).
+- No live progress bar: repost on every position change would re-inflate and replay everything. The time text is
+  the substitute (a self-counting Chronometer), hidden at playback speeds other than 1×.
+- Play/pause state changes and seeks need a repost (fresh inflate, flipper restarts).
 - Fragile to HyperOS updates: `miui.rear.*` keys, the `live_update_` exemption, the AppCompat inflation and the
   registry are private Xiaomi behavior found by decompiling, with no public contract. Recheck after each OTA.
 - Only tested on one Xiaomi 18 Pro Max, CN firmware OS4.0.31.0.XEOCNXM.
