@@ -3,15 +3,10 @@
 
 package io.github.nerzouille.hyperrear.ui
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
@@ -28,13 +23,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,8 +40,6 @@ import io.github.nerzouille.hyperrear.data.CardStyleId
 import io.github.nerzouille.hyperrear.data.CoverTap
 import io.github.nerzouille.hyperrear.rear.CardStatus
 import io.github.nerzouille.hyperrear.rear.RearState
-import io.github.nerzouille.hyperrear.ui.components.FixButton
-import io.github.nerzouille.hyperrear.ui.components.ROW_GAP
 import io.github.nerzouille.hyperrear.ui.components.SettingsItem
 import io.github.nerzouille.hyperrear.ui.components.SettingsScaffold
 import io.github.nerzouille.hyperrear.ui.components.SwitchItem
@@ -55,11 +48,12 @@ import io.github.nerzouille.hyperrear.ui.components.sectionTitle
 import kotlinx.coroutines.launch
 
 // Doto Black, cut down to the letters of "HyperRear" (the only text set in it, in every language).
-private val TitleFont = FontFamily(Font(R.font.doto_black))
+private val TitleFont = FontFamily(Font(R.font.doto_black, FontWeight.Black))
 
 @Composable
 fun HomeScreen(
     onOpenApps: () -> Unit,
+    onOpenPermissions: () -> Unit,
     onOpenAbout: () -> Unit,
     viewModel: HomeViewModel = viewModel(),
 ) {
@@ -81,14 +75,23 @@ fun HomeScreen(
         onPauseOrDispose { }
     }
 
-    var deniedOnce by remember { mutableStateOf(false) }
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            viewModel.refresh()
-            // After a second refusal the system stops asking: the switch is only in Settings then.
-            if (!granted && deniedOnce) SystemChecks.openNotificationSettings(context)
-            if (!granted) deniedOnce = true
+    val listenerStuck = rememberListenerStuck(enabled, setup)
+    val onNotifications = rememberNotificationsFix(viewModel)
+    // "Open app" picked without the background-windows permission: Settings was opened; on return, apply it only if
+    // the permission is now granted.
+    var pendingOpenApp by rememberSaveable { mutableStateOf(false) }
+    var askingBackgroundWindows by remember { mutableStateOf(false) }
+
+    // System state can change in Settings while we're away: read it again on every resume, off the main thread.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh { state ->
+            if (pendingOpenApp) {
+                pendingOpenApp = false
+                if (state.backgroundWindows != false) app.appScope.launch { app.settings.setCoverTap(CoverTap.OPEN_APP) }
+            }
         }
+        onPauseOrDispose { }
+    }
 
     SettingsScaffold(title = stringResource(R.string.app_name), onBack = null, titleFont = TitleFont) {
         item(key = "preview") { CardPreview(Modifier.padding(bottom = 16.dp)) }
@@ -109,30 +112,27 @@ fun HomeScreen(
             )
         }
 
-        setup?.let { state ->
-            setupSection(
-                state = state,
-                // Access granted, card on, but the system never bound the listener (seen after an update).
-                listenerStuck = enabled && state.access && status == CardStatus.Disconnected,
-                onNotifications = {
-                    // Not granted yet: ask. Granted but switched off in Settings: only Settings can turn it back on.
-                    if (state.notificationPermission) {
-                        SystemChecks.openNotificationSettings(context)
-                    } else {
-                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                },
-            )
+        // Setup: only while something that breaks the card is missing, with only the failing rows. A fixed row leaves
+        // with the list's item animation; the section leaves with its last row.
+        val state = setup
+        val failing = state?.failingChecks(listenerStuck).orEmpty()
+        if (state != null && failing.isNotEmpty()) {
+            sectionTitle(R.string.home_section_setup)
+            failing.forEachIndexed { index, check ->
+                item(key = "setup:${check.name}") {
+                    CheckRow(check, state, groupShape(index, failing.size), onNotifications, Modifier.animateItem())
+                }
+            }
         }
 
         sectionTitle(R.string.home_section_card)
-        val backgroundWindows = setup?.backgroundWindows
+        // Only "Open app" needs HyperOS's background-windows permission: a row here only while it's revoked.
+        val backgroundWindowsDenied = coverTap == CoverTap.OPEN_APP && state?.backgroundWindows == false
         val cardKeys =
             buildList {
                 add("card_style")
                 add("cover_tap")
-                // Only "Open app" needs HyperOS's background-windows permission.
-                if (coverTap == CoverTap.OPEN_APP) add("cover_tap_permission")
+                if (backgroundWindowsDenied) add("cover_tap_permission")
                 add("show_time")
                 add("extra_button")
             }
@@ -156,17 +156,9 @@ fun HomeScreen(
                 onClick = { choosingCoverTap = true },
             )
         }
-        if (coverTap == CoverTap.OPEN_APP) {
+        if (backgroundWindowsDenied && state != null) {
             item(key = "cover_tap_permission") {
-                CheckItem(
-                    title = stringResource(R.string.status_background_windows_title),
-                    ok = backgroundWindows,
-                    on = R.string.status_background_windows_on,
-                    off = R.string.status_background_windows_off,
-                    unknown = R.string.status_background_windows_unknown,
-                    shape = cardShape("cover_tap_permission"),
-                    onFix = { SystemChecks.openOtherPermissions(context) },
-                )
+                CheckRow(Check.BACKGROUND_WINDOWS, state, cardShape("cover_tap_permission"), onNotifications, Modifier.animateItem())
             }
         }
         item(key = "show_time") {
@@ -196,16 +188,27 @@ fun HomeScreen(
                 title = stringResource(R.string.home_apps),
                 summary = stringResource(R.string.home_apps_summary),
                 icon = R.drawable.ic_apps,
-                shape = groupShape(0, 2),
+                shape = groupShape(0, 3),
                 trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
                 onClick = onOpenApps,
+            )
+        }
+        item(key = "permissions") {
+            val allSet = failing.isEmpty() && !backgroundWindowsDenied
+            SettingsItem(
+                title = stringResource(R.string.permissions_title),
+                summary = stringResource(if (allSet) R.string.permissions_all_set else R.string.permissions_missing),
+                icon = R.drawable.ic_verified_user,
+                shape = groupShape(1, 3),
+                trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
+                onClick = onOpenPermissions,
             )
         }
         item(key = "about") {
             SettingsItem(
                 title = stringResource(R.string.home_about),
                 icon = R.drawable.ic_info,
-                shape = groupShape(1, 2),
+                shape = groupShape(2, 3),
                 trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
                 onClick = onOpenAbout,
             )
@@ -234,179 +237,40 @@ fun HomeScreen(
             description = { it.description },
             onSelect = { choice ->
                 choosingCoverTap = false
-                app.appScope.launch { app.settings.setCoverTap(choice) }
+                if (choice == CoverTap.OPEN_APP && coverTap != CoverTap.OPEN_APP) {
+                    // Read the permission now, not the state of the last resume. Refused: ask first. Unknown (HyperOS
+                    // didn't answer): apply; the row under Cover tap shows only a known refusal.
+                    viewModel.refresh { state ->
+                        if (state.backgroundWindows == false) {
+                            askingBackgroundWindows = true
+                        } else {
+                            app.appScope.launch { app.settings.setCoverTap(choice) }
+                        }
+                    }
+                } else {
+                    app.appScope.launch { app.settings.setCoverTap(choice) }
+                }
             },
             onDismiss = { choosingCoverTap = false },
         )
     }
-}
-
-/**
- * Setup: one collapsed "Setup complete" row when every step is done (it expands to show them), else every step, with a
- * "Fix" button on the failing ones. The focus hint shows on its own whenever HyperOS answers that it's off.
- */
-private fun LazyListScope.setupSection(
-    state: SetupState,
-    listenerStuck: Boolean,
-    onNotifications: () -> Unit,
-) {
-    sectionTitle(R.string.home_section_setup)
-    val complete = state.complete && !listenerStuck
-    item(key = "setup_rows") {
-        val context = LocalContext.current
-        var expanded by rememberSaveable { mutableStateOf(false) }
-        val showRestricted = !state.access && state.sideloaded
-        val keys =
-            buildList {
-                if (complete) add("complete")
-                if (!complete || expanded) {
-                    if (listenerStuck) add("listener")
-                    add("access")
-                    if (showRestricted) add("restricted")
-                    add("notifications")
-                    if (state.hasAutostartSettings) add("autostart")
-                    add("battery")
-                }
-                // Only a possible cause, not a required step.
-                if (state.focus == false) add("focus")
-            }
-
-        fun shape(key: String) = groupShape(keys.indexOf(key), keys.size)
-        Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
-            if ("complete" in keys) {
-                SettingsItem(
-                    title = stringResource(R.string.setup_complete),
-                    summary = stringResource(R.string.setup_complete_summary),
-                    icon = R.drawable.ic_check_circle,
-                    iconTint = MaterialTheme.colorScheme.primary,
-                    shape = shape("complete"),
-                    trailing = {
-                        Icon(
-                            painterResource(R.drawable.ic_chevron_right),
-                            contentDescription = null,
-                            modifier = Modifier.rotate(if (expanded) 90f else 0f),
-                        )
-                    },
-                    onClick = { expanded = !expanded },
-                )
-            }
-            if ("listener" in keys) {
-                CheckItem(
-                    title = stringResource(R.string.status_listener_title),
-                    ok = false,
-                    on = R.string.status_card_stuck,
-                    off = R.string.status_card_stuck,
-                    unknown = R.string.status_card_stuck,
-                    shape = shape("listener"),
-                    // Toggling notification access off and on rebinds the listener.
-                    onFix = { SystemChecks.openNotificationAccess(context) },
-                )
-            }
-            if ("access" in keys) {
-                CheckItem(
-                    title = stringResource(R.string.status_access_title),
-                    ok = state.access,
-                    on = R.string.status_access_on,
-                    off = R.string.status_access_off,
-                    unknown = R.string.status_access_off,
-                    shape = shape("access"),
-                    onFix = { SystemChecks.openNotificationAccess(context) },
-                )
-            }
-            if ("restricted" in keys) {
-                SettingsItem(
-                    title = stringResource(R.string.status_restricted_title),
-                    summary = stringResource(R.string.status_restricted_summary),
-                    icon = R.drawable.ic_info,
-                    shape = shape("restricted"),
-                    trailing = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
-                    onClick = { SystemChecks.openAppInfo(context) },
-                )
-            }
-            if ("notifications" in keys) {
-                CheckItem(
-                    title = stringResource(R.string.status_notif_title),
-                    ok = state.notifications,
-                    on = R.string.status_notif_on,
-                    off = R.string.status_notif_off,
-                    unknown = R.string.status_notif_off,
-                    shape = shape("notifications"),
-                    onFix = onNotifications,
-                )
-            }
-            if ("autostart" in keys) {
-                CheckItem(
-                    title = stringResource(R.string.status_autostart_title),
-                    ok = state.autostart,
-                    on = R.string.status_autostart_on,
-                    off = R.string.status_autostart_off,
-                    unknown = R.string.status_autostart_unknown,
-                    shape = shape("autostart"),
-                    onFix = { SystemChecks.openAutostartSettings(context) },
-                )
-            }
-            if ("battery" in keys) {
-                CheckItem(
-                    title = stringResource(R.string.status_battery_title),
-                    ok = state.batteryFree,
-                    on = R.string.status_battery_on,
-                    off = R.string.status_battery_off,
-                    unknown = R.string.status_battery_off,
-                    shape = shape("battery"),
-                    onFix = { SystemChecks.openBatterySettings(context, ask = !state.batteryFree) },
-                )
-            }
-            if ("focus" in keys) {
-                SettingsItem(
-                    title = stringResource(R.string.status_focus_title),
-                    summary = stringResource(R.string.status_focus_off),
-                    icon = R.drawable.ic_info,
-                    shape = shape("focus"),
-                )
-            }
-        }
+    if (askingBackgroundWindows) {
+        AlertDialog(
+            onDismissRequest = { askingBackgroundWindows = false },
+            title = { Text(stringResource(R.string.background_windows_dialog_title)) },
+            text = { Text(stringResource(R.string.background_windows_dialog_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askingBackgroundWindows = false
+                    pendingOpenApp = true
+                    SystemChecks.openOtherPermissions(context)
+                }) { Text(stringResource(R.string.background_windows_dialog_open)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askingBackgroundWindows = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
     }
-}
-
-/**
- * One check: a check icon when [ok], else the error icon and a filled "Fix" button (never a red background). [ok] null:
- * HyperOS doesn't let us read it, so a neutral info icon and no button. The whole row opens the setting either way.
- */
-@Composable
-private fun CheckItem(
-    title: String,
-    ok: Boolean?,
-    on: Int,
-    off: Int,
-    unknown: Int,
-    shape: androidx.compose.ui.graphics.Shape,
-    onFix: () -> Unit,
-) {
-    SettingsItem(
-        title = title,
-        summary = stringResource(
-            when (ok) {
-                true -> on
-                false -> off
-                null -> unknown
-            },
-        ),
-        icon =
-            when (ok) {
-                true -> R.drawable.ic_check_circle
-                false -> R.drawable.ic_error
-                null -> R.drawable.ic_info
-            },
-        iconTint =
-            when (ok) {
-                true -> MaterialTheme.colorScheme.primary
-                false -> MaterialTheme.colorScheme.error
-                null -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        shape = shape,
-        trailing = if (ok == false) ({ FixButton(onFix) }) else null,
-        onClick = onFix,
-    )
 }
 
 private val CardStyleId.label: Int

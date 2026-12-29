@@ -21,9 +21,14 @@ class MainActivity : ComponentActivity() {
                 val nav = rememberNavController()
                 NavHost(navController = nav, startDestination = "home") {
                     composable("home") {
-                        HomeScreen(onOpenApps = { nav.navigate("apps") }, onOpenAbout = { nav.navigate("about") })
+                        HomeScreen(
+                            onOpenApps = { nav.navigate("apps") },
+                            onOpenPermissions = { nav.navigate("permissions") },
+                            onOpenAbout = { nav.navigate("about") },
+                        )
                     }
                     composable("apps") { AppsScreen(onBack = { nav.popBackStack() }) }
+                    composable("permissions") { PermissionsScreen(onBack = { nav.popBackStack() }) }
                     composable("about") { AboutScreen(onBack = { nav.popBackStack() }) }
                 }
             }

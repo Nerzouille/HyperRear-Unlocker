@@ -353,9 +353,12 @@ still too.
   access) stays as the fallback.
 - Cover tap setting (Home › Card › "Cover tap", `CoverTap` in `data/Settings.kt`, in the repost key): **Nothing**
   (default: no click, no description), **Open app** (below; its summary says it works when the phone is unlocked),
-  **Play/pause** (the play/pause broadcast; description "Play"/"Pause"). Only with Open app, Home shows a row for
-  HyperOS's background-windows permission (op 10021, read like autostart through `SystemChecks.miuiOpAllowed`;
-  tapping it opens the Security app's `miui.intent.action.APP_PERM_EDITOR` page for us, else App info).
+  **Play/pause** (the play/pause broadcast; description "Play"/"Pause"). Open app needs HyperOS's
+  background-windows permission (op 10021, read like autostart through `SystemChecks.miuiOpAllowed`; "Fix" opens the
+  Security app's `miui.intent.action.APP_PERM_EDITOR` page for us, else App info). Picking Open app reads it on the
+  spot: refused → a dialog (why, "Open settings" / Cancel); back from Settings, Open app is applied only if it's now
+  granted, else the previous choice stays (tested 2026-12-30: cancel, still denied, granted). Unreadable → applied.
+  Revoked later → a failing row under Cover tap; granted → only on the Permissions screen.
 - Open app (works only while the phone is unlocked, tested 2026-12-29 on **OS4.0.36.0.XEOCNXM**): the cover's click is our own
   broadcast (`ActionReceiver.OPEN`, carrying the app's intent: session activity, else the source notification's tap
   action, else the launch intent). The receiver starts `OpenAppActivity` (invisible, not exported, no history, not in
@@ -385,10 +388,11 @@ still too.
   - On each cover tap subscreencenter also turns the rear display off (`goToSleepInternal[groupId =1] … reason:
     application`), as if expecting the app on the main display.
 - Channel `rear_card`, IMPORTANCE_LOW. A user swipe of our notification suppresses reposts until the track changes.
-- Home's Setup checks: notification access (+ restricted-settings hint when sideloaded), notifications permission,
-  autostart (MIUI op 10008, read via hidden `AppOpsManager.checkOpNoThrow(int,int,String)`, allowed by hidden-API
-  policy on this build), battery optimization, Xiaomi focus permission, listener connected. Autostart and battery are
-  required in practice: without them HyperOS stops the listener. Layout of Home: see "Home screen" below.
+- Permission checks (Permissions screen; failing ones also on Home): notification access (+ restricted-settings hint
+  when sideloaded), notifications permission, autostart (MIUI op 10008, read via hidden
+  `AppOpsManager.checkOpNoThrow(int,int,String)`, allowed by hidden-API policy on this build), battery optimization,
+  Xiaomi focus permission, listener connected. Autostart and battery are required in practice: without them HyperOS
+  stops the listener. Layout of Home: see "Home screen" below.
 
 ## Home screen (v1.0 design, approved 2026-12-29)
 
@@ -414,11 +418,15 @@ Stock Material 3, light and dark follow the system. Quiet: no glows, no decorati
   440 dp (alpha 0.16 → 0.07 at 45% → 0 light; 0.20 → 0.08 → 0 dark), so it follows the cover with the theme. Edge to
   edge from the very top of the screen, in its own cached layer, below all content. **No grain or paper texture**:
   white noise read as TV static and value noise as smudges in dark; dropped by the user on 2026-12-29.
-- Title "HyperRear" in Doto 900, 38 sp, in every language (never translated), in Home's M3 `LargeTopAppBar`
-  (`SettingsScaffold(titleFont = …)`, exitUntilCollapsed like every screen): large at the top, collapsing to the small
-  bar (Doto too) on scroll, transparent while expanded (the tint shows through), `surfaceContainer` once content
-  scrolls under it. The large title row grows to fit 38 sp under the 64 dp collapsed row, so its top sits ~122 dp from
-  the top of the screen whatever `expandedHeight` says (measured; the 92 dp of the mockup needs a custom bar).
+- Top bar of v0.2.0 on every screen (`SettingsScaffold`): M3 `LargeTopAppBar`, exitUntilCollapsed, default sizes and
+  height, `surfaceContainer` once content scrolls under it. Expanded it is the surface at alpha 0 (never
+  `Color.Transparent`, which is black at alpha 0 and would fade through grey), so the tint shows through; checked on a
+  recording: the bar's brightness moves one way only during the collapse.
+- Title "HyperRear" on Home in Doto 900, in every language (never translated): `SettingsScaffold(titleFont = …)`.
+  M3 1.5 draws the one title slot twice (expanded row with headlineMedium, collapsed row with titleLarge); the slot
+  tells them apart by `LocalTextStyle` and passes its own `TextStyle` (38 sp expanded, 22 sp collapsed, weight 900,
+  one line) so the bar's styles can't change it. The font is declared `Font(R.font.doto_black, FontWeight.Black)`, so
+  no bold is synthesized. Gap from the expanded title to the card: 23 dp (the bar's own title padding).
   `res/font/doto_black.ttf` is Doto (OFL 1.1, no Reserved Font Name) instanced at wght 900 / ROND 0 and subset to
   the letters of "HyperRear" (5 KB, license kept in its name table) with fonttools: `varLib.instancer Doto.ttf wght=900
   ROND=0`, then `pyftsubset --text=HyperRear --layout-features='' --no-hinting --name-IDs='*'`. Other text uses M3
@@ -445,12 +453,16 @@ Stock Material 3, light and dark follow the system. Quiet: no glows, no decorati
 - Rows: grouped M3 list items on `surfaceContainer`, 2 dp gaps.
   - "Show the rear card" switch; subtitle "Playing from <app>", "<app> keeps Xiaomi's card", "Turned off for <app>",
     else the generic line.
-  - Setup: one "Setup complete" row, subtitle "Notifications, autostart, battery" on one line (expands to the checks)
-    when access, notifications, battery and autostart (when readable) are fine and the listener is connected; otherwise
-    every check, a failing one with the error icon and a filled error-color "Fix" button (never a red row). The focus
-    hint shows on its own when HyperOS says it's off.
-  - Card: Card style, Cover tap (+ background-windows row only with Open app), Show time, Extra button.
-  - More: Apps, About.
+  - Setup, right under the switch, only while a check that breaks the card fails (`failingChecks`: listener stuck
+    for 3 s, notification access (+ restricted-settings hint when sideloaded), notifications, autostart when readable
+    and refused, battery), with only the failing rows: error icon and a filled error-color "Fix" button (never a red
+    row). A fixed row leaves with the list's item animation (`animateItem`, section titles too).
+  - Card: Card style, Cover tap (+ a failing background-windows row under it only while Open app is set and HyperOS
+    refuses it), Show time, Extra button.
+  - More: Apps, Permissions ("All set" or "Something needs fixing"; icon `verified_user`), About.
+- Permissions is its own screen (`ui/PermissionsScreen.kt`, route "permissions", like Apps and About): every check with
+  its state, background windows only with Open app, the focus hint when HyperOS says it's off. Rows (`CheckRow`) are
+  shared with Home's Setup.
 - System checks run on `Dispatchers.IO` in `HomeViewModel` on every resume, never in composition.
 - `src/main/baseline-prof.txt`: hand-written wildcard profile for our classes (profileinstaller comes with Compose).
   A sideloaded APK benefits only after background dexopt; to test now: `adb shell cmd package compile -f -m

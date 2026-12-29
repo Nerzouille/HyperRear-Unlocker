@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The system state the Setup section shows. Null fields: HyperOS doesn't let us read that one. */
+/** The system state the permission checks show. Null fields: HyperOS doesn't let us read that one. */
 data class SetupState(
     val access: Boolean,
     val notifications: Boolean,
@@ -27,11 +27,7 @@ data class SetupState(
     val autostart: Boolean?,
     val backgroundWindows: Boolean?,
     val focus: Boolean?,
-) {
-    /** Every required step is done (focus is only a possible cause, not a step). */
-    val complete: Boolean
-        get() = access && notifications && batteryFree && (!hasAutostartSettings || autostart == true)
-}
+)
 
 /**
  * Reads the system checks off the main thread: some go through the package manager, reflection or a content provider,
@@ -45,7 +41,8 @@ class HomeViewModel(
 
     private var job: Job? = null
 
-    fun refresh() {
+    /** Reads every check again; [then] runs with the result, even when nothing changed. */
+    fun refresh(then: ((SetupState) -> Unit)? = null) {
         job?.cancel()
         job =
             viewModelScope.launch {
@@ -65,6 +62,7 @@ class HomeViewModel(
                         )
                     }
                 _setup.value = state
+                then?.invoke(state)
                 // Access granted but the system hasn't bound the listener yet (or dropped it): ask again.
                 if (state.access && RearState.status.value == CardStatus.Disconnected) SystemChecks.requestRebind(context)
             }

@@ -31,8 +31,6 @@
     <string name="home_enable_playing">Playing from %1$s</string>
     <string name="home_enable_native">%1$s keeps Xiaomi\'s card</string>
     <string name="home_enable_disabled">Turned off for %1$s</string>
-    <string name="setup_complete">Setup complete</string>
-    <string name="setup_complete_summary">Notifications, autostart, battery</string>
     <string name="setup_fix">Fix</string>
     <string name="status_listener_title">Media listener</string>
     <string name="home_section_setup">Setup</string>
@@ -79,6 +77,12 @@
     <string name="home_apps">Apps</string>
     <string name="home_apps_summary">Choose which media apps get the card</string>
     <string name="home_about">About</string>
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_all_set">All set</string>
+    <string name="permissions_missing">Something needs fixing</string>
+    <string name="background_windows_dialog_title">Allow background windows</string>
+    <string name="background_windows_dialog_text">To open the playing app from the cover, HyperOS must let HyperRear \"Open new windows while running in the background\". Allow it in the settings that open, then come back.</string>
+    <string name="background_windows_dialog_open">Open settings</string>
 
     <!-- Apps -->
     <string name="apps_title">Apps</string>
