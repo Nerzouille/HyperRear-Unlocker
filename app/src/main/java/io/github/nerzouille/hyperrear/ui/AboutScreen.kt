@@ -45,7 +45,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_version),
                 summary = BuildConfig.VERSION_NAME,
                 icon = R.drawable.ic_info,
-                shape = groupShape(0, 5),
+                shape = groupShape(0, 6),
             )
         }
         item(key = "source") {
@@ -53,7 +53,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_source),
                 summary = sourceUrl.removePrefix("https://"),
                 icon = R.drawable.ic_code,
-                shape = groupShape(1, 5),
+                shape = groupShape(1, 6),
                 trailing = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
                 onClick = { SystemChecks.openUrl(context, sourceUrl) },
             )
@@ -63,7 +63,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_license),
                 summary = stringResource(R.string.about_license_summary),
                 icon = R.drawable.ic_gavel,
-                shape = groupShape(2, 5),
+                shape = groupShape(2, 6),
             )
         }
         item(key = "credits") {
@@ -71,7 +71,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_credits),
                 summary = stringResource(R.string.about_credits_summary),
                 icon = R.drawable.ic_music_note,
-                shape = groupShape(3, 5),
+                shape = groupShape(3, 6),
             )
         }
         item(key = "credits_colors") {
@@ -79,7 +79,15 @@ fun AboutScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.about_credits_colors),
                 summary = stringResource(R.string.about_credits_colors_summary),
                 icon = R.drawable.ic_palette,
-                shape = groupShape(4, 5),
+                shape = groupShape(4, 6),
+            )
+        }
+        item(key = "credits_font") {
+            SettingsItem(
+                title = stringResource(R.string.about_credits_font),
+                summary = stringResource(R.string.about_credits_font_summary),
+                icon = R.drawable.ic_code,
+                shape = groupShape(5, 6),
             )
         }
         item(key = "device") {

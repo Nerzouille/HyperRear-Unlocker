@@ -122,6 +122,10 @@ class RearPoster(
     private var postedKey: CardKey? = null
     private var renderingKey: CardKey? = null
     private var renderJob: Job? = null
+
+    // Home's preview while posts are held: the key it shows, and its render.
+    private var previewKey: CardKey? = null
+    private var previewJob: Job? = null
     private var holding = false
     private var postsForTrack = 0
 
@@ -189,6 +193,10 @@ class RearPoster(
         Log.d { "Card notification dismissed by the user" }
         dismissedKey = postedKey
         postedKey = null
+        // The rear screen no longer shows it: the preview falls back to the placeholder.
+        previewJob?.cancel()
+        previewKey = null
+        RearState.setPreview(null)
     }
 
     private fun evaluate() {
@@ -259,11 +267,50 @@ class RearPoster(
             // In AOD every post re-inflates rvAOD and replays its slide-in: same-track changes wait for the screen.
             if (!holding) Log.d { "Holding same-track update while the rear display is off (playing=$playing)" }
             holding = true
+            // Nothing is posted, but Home's preview shows the change at once (a style picked while the rear is off).
+            renderPreview(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time, extra, options.style, options.coverTap))
             return
         }
         holding = false
-        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time, extra, options.style, options.coverTap),
-        )
+        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time, extra, options.style, options.coverTap))
+    }
+
+    private fun renderPreview(
+        controller: MediaController,
+        key: CardKey,
+        content: CardContent,
+    ) {
+        if (key == previewKey) return
+        previewKey = key
+        previewJob?.cancel()
+        val intents = intents(controller, key).second
+        previewJob =
+            scope.launch {
+                val card =
+                    try {
+                        withContext(Dispatchers.Default) { CardRenderer.render(context, content, intents) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("Rendering the preview failed", e)
+                        previewKey = null
+                        return@launch
+                    }
+                RearState.setPreview(PreviewCard(card.views, card.tint))
+            }
+    }
+
+    /** The app's own intent (for the shade), and the card's intents. */
+    private fun intents(
+        controller: MediaController,
+        key: CardKey,
+    ): Pair<PendingIntent?, CardIntents> {
+        val open = controller.sessionActivity ?: sourceNotification(key.packageName)?.contentIntent ?: launchIntent(key.packageName)
+        val custom = key.extra?.let { ActionReceiver.custom(context, it.action) }
+        // The cover goes through ActionReceiver and OpenAppActivity: a tap on the rear card launches on the rear display,
+        // where HyperOS refuses apps. The notification keeps the app's own intent (the shade opens it on the main display).
+        val cover = open?.takeIf { key.coverTap == CoverTap.OPEN_APP }?.let { OpenAppActivity.coverIntent(context, it) }
+        return open to CardIntents(cover, actionIntents.first, actionIntents.second, actionIntents.third, custom)
     }
 
     private fun idle() {
@@ -278,12 +325,7 @@ class RearPoster(
     ) {
         renderingKey = key
         renderJob?.cancel()
-        val open = controller.sessionActivity ?: sourceNotification(key.packageName)?.contentIntent ?: launchIntent(key.packageName)
-        val custom = key.extra?.let { ActionReceiver.custom(context, it.action) }
-        // The cover goes through ActionReceiver and OpenAppActivity: a tap on the rear card launches on the rear display,
-        // where HyperOS refuses apps. The notification keeps the app's own intent (the shade opens it on the main display).
-        val cover = open?.takeIf { key.coverTap == CoverTap.OPEN_APP }?.let { OpenAppActivity.coverIntent(context, it) }
-        val intents = CardIntents(cover, actionIntents.first, actionIntents.second, actionIntents.third, custom)
+        val (open, intents) = intents(controller, key)
         renderJob =
             scope.launch {
                 val card =
@@ -330,6 +372,9 @@ class RearPoster(
         notificationManager.notify(NOTIFICATION_ID, notification)
         val previous = postedKey
         postedKey = key
+        previewJob?.cancel()
+        previewKey = key
+        RearState.setPreview(PreviewCard(card.views, card.tint))
         RearState.controller = controller
         RearState.setStatus(CardStatus.Active(key.packageName, label(key.packageName)))
         postsForTrack++
@@ -370,6 +415,9 @@ class RearPoster(
         handler.removeCallbacks(idleRunnable)
         renderJob?.cancel()
         renderingKey = null
+        previewJob?.cancel()
+        previewKey = null
+        RearState.setPreview(null)
         if (postedKey != null) {
             notificationManager.cancel(NOTIFICATION_ID)
             Log.d { "Card withdrawn: $status" }

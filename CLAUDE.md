@@ -383,10 +383,60 @@ still too.
   - On each cover tap subscreencenter also turns the rear display off (`goToSleepInternal[groupId =1] … reason:
     application`), as if expecting the app on the main display.
 - Channel `rear_card`, IMPORTANCE_LOW. A user swipe of our notification suppresses reposts until the track changes.
-- Home shows: notification access (+ restricted-settings hint when sideloaded), notifications permission, autostart
-  (MIUI op 10008, read via hidden `AppOpsManager.checkOpNoThrow(int,int,String)`, allowed by hidden-API policy on
-  this build), battery optimisation, Xiaomi focus permission, card status. Autostart and battery are required in
-  practice: without them HyperOS stops the listener.
+- Home's Setup checks: notification access (+ restricted-settings hint when sideloaded), notifications permission,
+  autostart (MIUI op 10008, read via hidden `AppOpsManager.checkOpNoThrow(int,int,String)`, allowed by hidden-API
+  policy on this build), battery optimization, Xiaomi focus permission, listener connected. Autostart and battery are
+  required in practice: without them HyperOS stops the listener. Layout of Home: see "Home screen" below.
+
+## Home screen (v1.0 design, approved 2026-12-29)
+
+Stock Material 3, light and dark follow the system. Quiet: no glows, no decorative extras.
+
+- Colors (`ui/theme/Theme.kt`): our own scheme, never dynamic color. M3 "tonal spot" from the icon's violet
+  `#7B4DFF`, 2021 spec, standard contrast, generated once with the Python port of Material Color Utilities
+  (`materialyoucolor`, command in the file) and pasted as constants. Switches, section labels, icons, check marks
+  come from it; "Fix" uses its error roles.
+
+- Page (`ui/components/Page.kt`, every screen): surface, then the one brand tint rgb(139,63,166) as a vertical gradient
+  over the top 440 dp (alpha 0.16 → 0.07 at 45% → 0 light; 0.20 → 0.08 → 0 dark; never follows the cover). Edge to
+  edge from the very top of the screen, in its own cached layer, below all content. **No grain or paper texture**:
+  white noise read as TV static and value noise as smudges in dark; dropped by the user on 2026-12-29.
+- Title "HyperRear" in Doto 900, 38 sp, 92 dp from the top, in every language (never translated). `res/font/doto_black.ttf`
+  is Doto (OFL 1.1, no Reserved Font Name) instanced at wght 900 / ROND 0 and subset to the letters of "HyperRear"
+  (5 KB, license kept in its name table) with fonttools: `varLib.instancer Doto.ttf wght=900 ROND=0`, then
+  `pyftsubset --text=HyperRear --layout-features='' --no-hinting --name-IDs='*'`. Other text uses M3 typography.
+- Preview card (`ui/CardPreview.kt`) is the **real card**: the `miui.rear.rv` RemoteViews of the last render, applied
+  in the app with `RemoteViews.apply()`. No second rendering path.
+  - Source: `RearState.preview`, set by RearPoster on every post, and also while same-track posts are held (rear
+    display off), so a style change shows at once; cleared on withdraw and on a user swipe. Null → a placeholder
+    rendered by `CardRenderer.placeholderCard`: the existing no-artwork cover, "Unknown title" / "Unknown artist",
+    paused, all buttons, background `Graphite.placeholder` (#3A3A40, grey glows #9A9AA2 / #7A7A83, top at value ×
+    0.8).
+  - Laid out at 347×212 dp (the rear display) and scaled to the page width (aspect 358:218, 24 dp corners). Over it,
+    in Compose: the two camera lenses in the cutout and Xiaomi's clock pill (44×18.5 dp at 283, 20 dp, white 12%
+    fill, 11 sp text at 72%, live phone time). Neither is part of our card.
+  - Taps: the card's views never receive touches (`TouchlessFrame`); a Compose tap detector finds the clicked view
+    and calls `performClick()`, so a gesture that becomes a scroll never clicks. Buttons are live (they control the
+    player, like the rear card).
+  - The flipper runs while Home is visible; ViewFlipper stops itself when the window is hidden or the item is
+    disposed.
+  - Depth (`cardDepth`, static): 1 dp rim, light top-left (white 0.8 tinted 25% toward the card's tint), dark
+    bottom-right. Dark theme: a 3 dp side wall bottom/right in the tint at HSV value 0.22 (#2C2C31 for the
+    placeholder) plus a short soft shadow. Light theme: no wall, a tight contact shadow. The tint
+    (`RenderedCard.tint`) is the hue and saturation of the background frame's colored pixels at full value.
+- Rows: grouped M3 list items on `surfaceContainer`, 2 dp gaps.
+  - "Show the rear card" switch; subtitle "Playing from <app>", "<app> keeps Xiaomi's card", "Turned off for <app>",
+    else the generic line.
+  - Setup: one "Setup complete" row, subtitle "Notifications, autostart, battery" on one line (expands to the checks) when access, notifications, battery and autostart (when
+    readable) are fine and the listener is connected; otherwise every check, a failing one with the error icon and a
+    filled error-color "Fix" button (never a red row). The focus hint shows on its own when HyperOS says it's off.
+  - Card: Card style, Cover tap (+ background-windows row only with Open app), Show time, Extra button.
+  - More: Apps, About.
+- System checks run on `Dispatchers.IO` in `HomeViewModel` on every resume, never in composition.
+- `src/main/baseline-prof.txt`: hand-written wildcard profile for our classes (profileinstaller comes with Compose).
+  A sideloaded APK benefits only after background dexopt; to test now: `adb shell cmd package compile -f -m
+  speed-profile io.github.nerzouille.hyperrear`.
+- Visible strings use American spelling, as Android does (Cover colors, Battery optimization).
 
 ## HyperOS quirks seen on the device
 

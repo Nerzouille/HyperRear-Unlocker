@@ -5,6 +5,7 @@ package io.github.nerzouille.hyperrear.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,7 +37,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.nerzouille.hyperrear.R
 
-/** Screen frame: large collapsing top app bar over a list. */
+/**
+ * Screen frame: large collapsing top app bar over a list, on the page background (brand tint and grain). The bar is
+ * transparent while expanded, so the tint shows through, and takes the M3 container color once collapsed.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScaffold(
@@ -44,30 +50,39 @@ fun SettingsScaffold(
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.navigate_back))
+    Box(Modifier.fillMaxSize()) {
+        PageBackground()
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = Color.Transparent,
+            topBar = {
+                LargeTopAppBar(
+                    title = { Text(title) },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.navigate_back))
+                            }
                         }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
-        Column(Modifier.padding(top = padding.calculateTopPadding())) {
-            header?.invoke()
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + padding.calculateBottomPadding()),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                content = content,
-            )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+        ) { padding ->
+            Column(Modifier.padding(top = padding.calculateTopPadding())) {
+                header?.invoke()
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp + padding.calculateBottomPadding()),
+                    verticalArrangement = Arrangement.spacedBy(ROW_GAP),
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -85,6 +100,9 @@ fun LazyListScope.sectionTitle(
         )
     }
 }
+
+/** Gap between the rows of a group. */
+val ROW_GAP = 2.dp
 
 /** Items of one group share a surface look: rounded outer corners, small inner ones, 2 dp gaps. */
 fun groupShape(
@@ -115,7 +133,7 @@ fun SettingsItem(
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier,
     ) {
         val leadingContent: (@Composable () -> Unit)? =
@@ -164,4 +182,17 @@ fun SwitchItem(
         trailing = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
         onClick = { onCheckedChange(!checked) },
     )
+}
+
+/** Trailing button of a failing setup row: filled, in the error color. */
+@Composable
+fun FixButton(onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+            ),
+    ) { Text(stringResource(R.string.setup_fix)) }
 }

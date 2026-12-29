@@ -19,6 +19,8 @@ internal object Graphite {
     // Below this share of colored pixels, the cover is greyscale. Tune it with the logged share.
     private const val MIN_COLORED_SHARE = 0.05f
 
+    private const val PLACEHOLDER_BASE = 0xFF3A3A40.toInt()
+
     val colors =
         GlowColors(
             top = Hsv.color(0f, 0f, 0.07f),
@@ -27,6 +29,21 @@ internal object Graphite {
                 listOf(
                     GlowLayer(Hsv.color(0f, 0f, 0.6f), 0.8f, GlowSlot.LEFT),
                     GlowLayer(Hsv.color(0f, 0f, 0.82f), 0.55f, GlowSlot.RIGHT),
+                ),
+        )
+
+    /**
+     * Home's preview while nothing plays (CardRenderer.placeholder): a lighter graphite than [colors], two soft grey
+     * glows and a lighter top scrim (the base's value x 0.8 instead of 0.6).
+     */
+    val placeholder =
+        GlowColors(
+            top = Hsv.of(PLACEHOLDER_BASE).let { Hsv.color(it[0], it[1], it[2] * 0.8f) },
+            base = PLACEHOLDER_BASE,
+            glows =
+                listOf(
+                    GlowLayer(0xFF9A9AA2.toInt(), 0.55f, GlowSlot.LEFT),
+                    GlowLayer(0xFF7A7A83.toInt(), 0.45f, GlowSlot.RIGHT),
                 ),
         )
 

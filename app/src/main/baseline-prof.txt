@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Nerzouille
+# Baseline profile: HyperRear's own code is compiled ahead of time once installed (through profileinstaller, which the
+# Compose libraries bring; they ship their own profiles). Hand-written with wildcards: the app is small, so all of it.
+# R8 rewrites these rules to the obfuscated names.
+HSPLio/github/nerzouille/hyperrear/**->**(**)**
+Lio/github/nerzouille/hyperrear/**;

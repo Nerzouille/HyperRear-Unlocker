@@ -37,10 +37,12 @@ import io.github.nerzouille.hyperrear.data.CardStyleId
 import io.github.nerzouille.hyperrear.data.CoverTap
 import io.github.nerzouille.hyperrear.rear.style.CardStyles
 import io.github.nerzouille.hyperrear.rear.style.GlowBackground
+import io.github.nerzouille.hyperrear.rear.style.Graphite
 import org.json.JSONObject
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -58,6 +60,8 @@ class CardContent(
     val style: CardStyleId,
     /** What tapping the cover does (Home › Card › "Cover tap"). */
     val coverTap: CoverTap,
+    /** Home's preview while nothing plays: graphite background whatever the style (see [Graphite.placeholder]). */
+    val placeholder: Boolean = false,
 )
 
 class CardIntents(
@@ -73,6 +77,10 @@ class CardIntents(
 class RenderedCard(
     /** The miui.rear.* extras to add to the notification. */
     val extras: Bundle,
+    /** The card shown while the rear screen is on (also in [extras]); Home's preview applies it too. */
+    val views: RemoteViews,
+    /** The background's dominant color at full brightness, for the preview's rim light and side wall. */
+    val tint: Int,
     /** Small copy of the rounded cover for the notification in the shade. */
     val shadeIcon: Bitmap?,
     /** Distinct bitmap bytes in rv + rvAOD + pics. */
@@ -144,7 +152,10 @@ object CardRenderer {
         val roundedCover = source?.let(::roundedCover)
         // Only a playing card moves: a running flipper keeps the rear screen redrawing at the display's rate.
         val moving = MOVING_BACKGROUND && content.playing
-        val backgrounds = source?.let { CardStyles.of(content.style).backgrounds(it, moving) }
+        val backgrounds =
+            source?.let {
+                if (content.placeholder) GlowBackground.frames(Graphite.placeholder, moving) else CardStyles.of(content.style).backgrounds(it, moving)
+            }
 
         val views =
             RemoteViews(context.packageName, R.layout.rear_card).apply {
@@ -222,7 +233,57 @@ object CardRenderer {
                 content.cover == null,
             )
         }
-        return RenderedCard(extras, shadeIcon, rvBytes + aodBytes + coverBytes, cpuMs)
+        val tint = backgrounds?.first()?.let(::tintOf) ?: Color.GRAY
+        return RenderedCard(extras, views, tint, shadeIcon, rvBytes + aodBytes + coverBytes, cpuMs)
+    }
+
+    /**
+     * Home's preview while no card is posted: the no-artwork cover, "Unknown title" / "Unknown artist", the graphite
+     * placeholder background, paused (still background), every button. Its buttons send the usual broadcasts, which do
+     * nothing without a session.
+     */
+    fun placeholderCard(context: Context): RenderedCard {
+        val (previous, playPause, next) = ActionReceiver.intents(context)
+        val content =
+            CardContent(
+                title = context.getString(R.string.preview_unknown_title),
+                artist = context.getString(R.string.preview_unknown_artist),
+                cover = null,
+                playing = false,
+                buttons = Buttons(previous = true, playPause = true, next = true),
+                time = null,
+                extra = null,
+                style = CardStyleId.DEFAULT,
+                coverTap = CoverTap.NONE,
+                placeholder = true,
+            )
+        return render(context, content, CardIntents(null, previous, playPause, next, null))
+    }
+
+    /**
+     * Hue and saturation of [frame]'s colored pixels (weighted by saturation x value, so the glows count and the dark
+     * base hardly does), at full value. A grey background gives a grey tint.
+     */
+    private fun tintOf(frame: Bitmap): Int {
+        val pixels = IntArray(frame.width * frame.height)
+        frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
+        val hsv = FloatArray(3)
+        var x = 0.0
+        var y = 0.0
+        var saturation = 0.0
+        var weights = 0.0
+        for (pixel in pixels) {
+            Color.colorToHSV(pixel, hsv)
+            val weight = (hsv[1] * hsv[2]).toDouble()
+            val angle = Math.toRadians(hsv[0].toDouble())
+            x += cos(angle) * weight
+            y += sin(angle) * weight
+            saturation += hsv[1] * weight
+            weights += weight
+        }
+        if (weights < 1e-6) return Color.HSVToColor(floatArrayOf(0f, 0f, 1f))
+        val hue = ((Math.toDegrees(atan2(y, x)) + 360.0) % 360.0).toFloat()
+        return Color.HSVToColor(floatArrayOf(hue, (saturation / weights).toFloat(), 1f))
     }
 
     // Both layouts use the same IDs for these views.
