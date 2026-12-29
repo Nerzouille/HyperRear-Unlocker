@@ -30,7 +30,7 @@ permissions.**
 
 A one-person hobby project, built for my own phone and shared as-is.
 
-- Tested only on a Xiaomi 18 Pro Max (M154FF, `madrid`), HyperOS **OS4.0.31.0.XEOCNXM**, Android 17,
+- Tested only on a Xiaomi 18 Pro Max (M154FF, `madrid`), HyperOS **OS4.0.36.0.XEOCNXM**, Android 17,
   **CN ROM**. Other devices and global ROMs are untested.
 - Sideloaded only: no store, no support. Issues and PRs may go unanswered.
 - HyperRear relies on private HyperOS behaviour with no public contract: a system update may break it.
@@ -77,8 +77,8 @@ The release APK is signed only if a `keystore.properties` file (git-ignored) sit
 
 ## Credits
 
-- [Material Symbols](https://fonts.google.com/icons) by Google (Apache License 2.0): every icon in the app and on
-  the card.
+- [Material Symbols](https://fonts.google.com/icons) by Google (Apache License 2.0): the app's icons and the card's
+  pause and extra buttons. The card's previous, next and play glyphs are HyperRear's own.
 - [Material Color Utilities](https://github.com/material-foundation/material-color-utilities) by Google (Apache
   License 2.0): the HCT color math behind the card styles (`app/src/main/java/.../mcu/`, original
   licence headers kept, package renamed).
