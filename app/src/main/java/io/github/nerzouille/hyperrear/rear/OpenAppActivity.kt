@@ -19,8 +19,10 @@ import io.github.nerzouille.hyperrear.Log
  * subscreencenter fires a cover tap with launch display 1 (the rear screen), and HyperOS refuses any app there
  * ("should not allow app … show on rear display", result 102). The sender's display wins over the creator's options,
  * so even an activity PendingIntent of ours aimed at display 0 is refused. The cover therefore sends a broadcast to
- * [ActionReceiver], which starts this activity on display 0; it asks to unlock if the keyguard is up, sends the app's
- * intent to display 0, then finishes. Not exported, no history, not in recents.
+ * [ActionReceiver], which starts this activity on display 0; it sends the app's intent to display 0, then finishes.
+ * Unlocked only, on purpose: with the keyguard up it opens nothing and never asks to unlock, so a stray touch on a
+ * locked phone lying on a table can't wake it. (HyperOS already refuses the start while locked unless the user
+ * grants "Show on Lock screen", op 10020; this check holds even then.) Not exported, no history, not in recents.
  */
 class OpenAppActivity : Activity() {
     companion object {
@@ -66,30 +68,12 @@ class OpenAppActivity : Activity() {
             finish()
             return
         }
-        val keyguard = getSystemService(KeyguardManager::class.java)
-        if (keyguard.isKeyguardLocked) {
-            // Shown over the lock screen so the unlock request has an activity to come from.
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
-            keyguard.requestDismissKeyguard(
-                this,
-                object : KeyguardManager.KeyguardDismissCallback() {
-                    override fun onDismissSucceeded() = open(target)
-
-                    override fun onDismissCancelled() {
-                        Log.d { "Cover tap: unlock cancelled" }
-                        finish()
-                    }
-
-                    override fun onDismissError() {
-                        Log.d { "Cover tap: unlock request failed" }
-                        finish()
-                    }
-                },
-            )
-        } else {
-            open(target)
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            Log.d { "Cover tap: phone locked, nothing opened" }
+            finish()
+            return
         }
+        open(target)
     }
 
     private fun open(target: PendingIntent) {

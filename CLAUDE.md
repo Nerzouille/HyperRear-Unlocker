@@ -352,9 +352,9 @@ still too.
 - Cover tap (works only while the phone is unlocked, tested 2026-12-29 on **OS4.0.36.0.XEOCNXM**): the cover's click is our own
   broadcast (`ActionReceiver.OPEN`, carrying the app's intent: session activity, else the source notification's tap
   action, else the launch intent). The receiver starts `OpenAppActivity` (invisible, not exported, no history, not in
-  recents) on display 0; it asks to unlock with `requestDismissKeyguard` when the keyguard is up (shown over the lock
-  screen, turns the screen on), sends the app's intent with `setLaunchDisplayId(0)` and the sender background-start
-  opt-in, then finishes. The shade notification keeps the app's own intent. Why each step:
+  recents) on display 0; it sends the app's intent with `setLaunchDisplayId(0)` and the sender background-start
+  opt-in, then finishes. With the keyguard up it opens nothing and never asks to unlock. The shade notification
+  keeps the app's own intent. Why each step:
   - subscreencenter fires a RemoteViews click with **launch display 1**, and HyperOS refuses every app there
     (`should not allow app = <pkg> show on rear display`, `aborted activity … show on rear display`, result 102).
     Android's background check passed (`BAL_ALLOW_VISIBLE_WINDOW [realCaller]`): the display is the only problem.
@@ -372,8 +372,8 @@ still too.
     **"Show on Lock screen"** (`MIUIOP(10020)`, 锁屏显示): without it the trampoline is dropped
     (`MIUILOG- Permission Denied Activity KeyguardLocked`, result 102, `MIUIOP(10020): ignore` with a fresh
     `rejectTime`). We deliberately don't ask for it (user, 2026-12-29): a stray touch on a locked phone lying on a
-    table must not wake it or prompt for unlock. `OpenAppActivity`'s keyguard branch (`requestDismissKeyguard`) only
-    runs if a user grants 10020 themselves.
+    table must not wake it or prompt for unlock. `OpenAppActivity` enforces it too: if the keyguard is up it finishes
+    without opening anything, even for a user who granted 10020 themselves.
   - The native music card's MAML has no cover tap (only previous, play/pause, next).
   - On each cover tap subscreencenter also turns the rear display off (`goToSleepInternal[groupId =1] … reason:
     application`), as if expecting the app on the main display.
