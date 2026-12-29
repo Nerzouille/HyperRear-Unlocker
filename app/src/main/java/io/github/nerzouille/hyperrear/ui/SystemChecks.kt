@@ -91,8 +91,23 @@ object SystemChecks {
     fun hasAutostartSettings(context: Context): Boolean =
         context.packageManager.resolveActivity(Intent().setComponent(autostartActivity), 0) != null
 
-    /** HyperOS autostart state, read through the hidden int-op check. Null when the system doesn't allow reading it. */
-    fun autostartAllowed(context: Context): Boolean? =
+    /** HyperOS autostart state. Null when the system doesn't allow reading it. */
+    fun autostartAllowed(context: Context): Boolean? = miuiOpAllowed(context, OP_AUTO_START, "Autostart")
+
+    // HyperOS's "Open new windows while running in the background" (后台弹出界面), also in Xiaomi's op range. The cover
+    // tap's "Open app" needs it: without it HyperOS drops the trampoline's start (see OpenAppActivity).
+    private const val OP_BACKGROUND_WINDOWS = 10021
+
+    /** HyperOS background-windows permission. Null when the system doesn't allow reading it. */
+    fun backgroundWindowsAllowed(context: Context): Boolean? =
+        miuiOpAllowed(context, OP_BACKGROUND_WINDOWS, "Background windows")
+
+    /** A Xiaomi app-op, read through the hidden int-op check (allowed by the hidden-API policy on this build). */
+    private fun miuiOpAllowed(
+        context: Context,
+        op: Int,
+        name: String,
+    ): Boolean? =
         try {
             val appOps = context.getSystemService(AppOpsManager::class.java)
             val check =
@@ -102,13 +117,27 @@ object SystemChecks {
                     Int::class.javaPrimitiveType,
                     String::class.java,
                 )
-            val mode = check.invoke(appOps, OP_AUTO_START, Process.myUid(), context.packageName) as Int
-            Log.d { "Autostart op mode=$mode" }
+            val mode = check.invoke(appOps, op, Process.myUid(), context.packageName) as Int
+            Log.d { "$name op mode=$mode" }
             mode == AppOpsManager.MODE_ALLOWED
         } catch (e: Exception) {
-            Log.d { "Autostart state unavailable: $e" }
+            Log.d { "$name state unavailable: $e" }
             null
         }
+
+    /** HyperRear's page in the Security app ("Other permissions"), else App info. */
+    fun openOtherPermissions(context: Context) {
+        val intent =
+            Intent("miui.intent.action.APP_PERM_EDITOR")
+                .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+                .putExtra("extra_pkgname", context.packageName)
+        try {
+            context.startActivity(intent)
+        } catch (e: Exception) {
+            Log.d { "Permission editor refused: $e" }
+            openAppInfo(context)
+        }
+    }
 
     fun openAutostartSettings(context: Context) {
         val intent =

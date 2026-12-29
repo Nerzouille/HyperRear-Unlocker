@@ -63,6 +63,17 @@
     <string name="home_show_time_summary">Elapsed and total time beside the cover</string>
     <string name="home_extra_button">Extra button</string>
     <string name="home_extra_button_summary">Like, shuffle or repeat on the card, when the app offers one</string>
+    <string name="home_cover_tap">Cover tap</string>
+    <string name="cover_tap_none">Nothing</string>
+    <string name="cover_tap_none_summary">The cover is only a picture</string>
+    <string name="cover_tap_open_app">Open app</string>
+    <string name="cover_tap_open_app_summary">Opens the playing app on the main screen. Works when the phone is unlocked.</string>
+    <string name="cover_tap_play_pause">Play/pause</string>
+    <string name="cover_tap_play_pause_summary">Plays or pauses, like the play button</string>
+    <string name="status_background_windows_title">Open windows in the background</string>
+    <string name="status_background_windows_on">Allowed: tapping the cover can open the app</string>
+    <string name="status_background_windows_off">Needed to open the app from the cover. Tap, then allow \"Open new windows while running in the background\".</string>
+    <string name="status_background_windows_unknown">Needed to open the app from the cover. Tap, then check that \"Open new windows while running in the background\" is allowed.</string>
     <string name="home_apps">Apps</string>
     <string name="home_apps_summary">Choose which media apps get the card</string>
     <string name="home_about">About</string>

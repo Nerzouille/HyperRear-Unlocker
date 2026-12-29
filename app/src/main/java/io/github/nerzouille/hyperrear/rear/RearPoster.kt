@@ -26,6 +26,7 @@ import io.github.nerzouille.hyperrear.R
 import io.github.nerzouille.hyperrear.data.AppRules
 import io.github.nerzouille.hyperrear.data.CardOptions
 import io.github.nerzouille.hyperrear.data.CardStyleId
+import io.github.nerzouille.hyperrear.data.CoverTap
 import io.github.nerzouille.hyperrear.data.NativeApps
 import io.github.nerzouille.hyperrear.media.Buttons
 import io.github.nerzouille.hyperrear.media.ExtraAction
@@ -88,6 +89,7 @@ class RearPoster(
         val time: PlaybackTime?,
         val extra: ExtraAction?,
         val style: CardStyleId,
+        val coverTap: CoverTap,
     ) {
         fun sameTrack(other: CardKey?) = other != null && packageName == other.packageName && trackId == other.trackId
 
@@ -228,7 +230,7 @@ class RearPoster(
         // Matched even with the setting off: the debug log then still lists the session's custom actions.
         val extra = extraAction(packageName, state).takeIf { options.extraButton }
         val trackOnly =
-            CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons, null, extra, options.style)
+            CardKey(packageName, track.id, track.title, track.artist, playing, cover?.let(::coverId), buttons, null, extra, options.style, options.coverTap)
         // Within tolerance of the card being rendered or shown, the time is theirs: position updates and the
         // drift of a buffering clock never repost.
         val time =
@@ -260,7 +262,8 @@ class RearPoster(
             return
         }
         holding = false
-        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time, extra, options.style))
+        render(controller, key, CardContent(track.title, track.artist, cover, playing, buttons, time, extra, options.style, options.coverTap),
+        )
     }
 
     private fun idle() {
@@ -279,7 +282,7 @@ class RearPoster(
         val custom = key.extra?.let { ActionReceiver.custom(context, it.action) }
         // The cover goes through ActionReceiver and OpenAppActivity: a tap on the rear card launches on the rear display,
         // where HyperOS refuses apps. The notification keeps the app's own intent (the shade opens it on the main display).
-        val cover = open?.let { OpenAppActivity.coverIntent(context, it) }
+        val cover = open?.takeIf { key.coverTap == CoverTap.OPEN_APP }?.let { OpenAppActivity.coverIntent(context, it) }
         val intents = CardIntents(cover, actionIntents.first, actionIntents.second, actionIntents.third, custom)
         renderJob =
             scope.launch {
@@ -359,6 +362,7 @@ class RearPoster(
             previous.time != key.time -> "time"
             previous.extra != key.extra -> "extra button"
             previous.style != key.style -> "style"
+            previous.coverTap != key.coverTap -> "cover tap"
             else -> "text"
         }
 

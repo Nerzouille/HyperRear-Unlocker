@@ -34,6 +34,7 @@ import io.github.nerzouille.hyperrear.media.Buttons
 import io.github.nerzouille.hyperrear.media.ExtraAction
 import io.github.nerzouille.hyperrear.media.PlaybackTime
 import io.github.nerzouille.hyperrear.data.CardStyleId
+import io.github.nerzouille.hyperrear.data.CoverTap
 import io.github.nerzouille.hyperrear.rear.style.CardStyles
 import io.github.nerzouille.hyperrear.rear.style.GlowBackground
 import org.json.JSONObject
@@ -55,10 +56,12 @@ class CardContent(
     /** The extra button, or null for none (setting off, or no known custom action). */
     val extra: ExtraAction?,
     val style: CardStyleId,
+    /** What tapping the cover does (Home › Card › "Cover tap"). */
+    val coverTap: CoverTap,
 )
 
 class CardIntents(
-    /** The cover's click: our broadcast that opens the source app on the main display ([OpenAppActivity.coverIntent]). */
+    /** Opens the source app on the main display ([OpenAppActivity.coverIntent]); null unless the cover tap opens the app. */
     val open: PendingIntent?,
     val previous: PendingIntent,
     val playPause: PendingIntent,
@@ -163,8 +166,7 @@ object CardRenderer {
                 setViewVisibility(R.id.rear_pause, if (content.playing) toggle else View.GONE)
                 setViewVisibility(R.id.rear_previous, if (buttons.previous) View.VISIBLE else View.INVISIBLE)
                 setViewVisibility(R.id.rear_next, if (buttons.next) View.VISIBLE else View.INVISIBLE)
-                // Only the cover opens the app: a tap anywhere on the card fired while swiping between rear cards.
-                intents.open?.let { setOnClickPendingIntent(R.id.rear_cover, it) }
+                bindCoverTap(context, content, intents)
                 setOnClickPendingIntent(R.id.rear_previous, intents.previous)
                 setOnClickPendingIntent(R.id.rear_play, intents.playPause)
                 setOnClickPendingIntent(R.id.rear_pause, intents.playPause)
@@ -238,6 +240,27 @@ object CardRenderer {
     }
 
     /** Shows the one pre-placed icon for the extra action and its mode; every extra view is GONE by default. */
+    /**
+     * The cover's click, from the "Cover tap" setting. The rest of the card has none: a whole-card tap fired while
+     * swiping between rear cards. Without a click the cover gets no description (it's a picture, not a button).
+     */
+    private fun RemoteViews.bindCoverTap(
+        context: Context,
+        content: CardContent,
+        intents: CardIntents,
+    ) {
+        val (intent, description) =
+            when (content.coverTap) {
+                CoverTap.NONE -> null to null
+                CoverTap.OPEN_APP -> intents.open to R.string.action_open_app
+                CoverTap.PLAY_PAUSE ->
+                    intents.playPause to if (content.playing) R.string.action_pause else R.string.action_play
+            }
+        if (intent == null || description == null) return
+        setOnClickPendingIntent(R.id.rear_cover, intent)
+        setContentDescription(R.id.rear_cover, context.getString(description))
+    }
+
     private fun RemoteViews.bindExtra(
         extra: ExtraAction?,
         intent: PendingIntent?,

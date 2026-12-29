@@ -42,10 +42,32 @@ enum class CardStyleId(
     }
 }
 
+/** What a tap on the card's cover does, stored by [key]. */
+enum class CoverTap(
+    val key: String,
+) {
+    /** The cover is not a button. */
+    NONE("none"),
+
+    /** Opens the source app on the main display (needs HyperOS's background-windows permission; unlocked only). */
+    OPEN_APP("open_app"),
+
+    /** The cover plays or pauses, like the play/pause button. */
+    PLAY_PAUSE("play_pause"),
+    ;
+
+    companion object {
+        val DEFAULT = NONE
+
+        fun of(key: String?): CoverTap = entries.firstOrNull { it.key == key } ?: DEFAULT
+    }
+}
+
 data class CardOptions(
     val extraButton: Boolean = false,
     val showTime: Boolean = false,
     val style: CardStyleId = CardStyleId.DEFAULT,
+    val coverTap: CoverTap = CoverTap.DEFAULT,
 )
 
 class Settings(
@@ -59,6 +81,7 @@ class Settings(
         val extraButton = booleanPreferencesKey("extra_button")
         val showTime = booleanPreferencesKey("show_time")
         val cardStyle = stringPreferencesKey("card_style")
+        val coverTap = stringPreferencesKey("cover_tap")
         val turnedOn = stringSetPreferencesKey("apps_turned_on")
         val turnedOff = stringSetPreferencesKey("apps_turned_off")
         val seen = stringSetPreferencesKey("apps_seen")
@@ -75,6 +98,9 @@ class Settings(
 
     val cardStyle: Flow<CardStyleId> = store.data.map { CardStyleId.of(it[Keys.cardStyle]) }.distinctUntilChanged()
 
+    /** What tapping the cover does. Nothing by default. */
+    val coverTap: Flow<CoverTap> = store.data.map { CoverTap.of(it[Keys.coverTap]) }.distinctUntilChanged()
+
     /** Everything that changes how the card looks, for the poster. */
     val cardOptions: Flow<CardOptions> =
         store.data
@@ -83,6 +109,7 @@ class Settings(
                     extraButton = it[Keys.extraButton] ?: false,
                     showTime = it[Keys.showTime] ?: false,
                     style = CardStyleId.of(it[Keys.cardStyle]),
+                    coverTap = CoverTap.of(it[Keys.coverTap]),
                 )
             }.distinctUntilChanged()
     val rules: Flow<AppRules> =
@@ -111,6 +138,10 @@ class Settings(
 
     suspend fun setCardStyle(value: CardStyleId) {
         store.edit { it[Keys.cardStyle] = value.key }
+    }
+
+    suspend fun setCoverTap(value: CoverTap) {
+        store.edit { it[Keys.coverTap] = value.key }
     }
 
     suspend fun setAppEnabled(

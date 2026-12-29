@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nerzouille.hyperrear.HyperRearApp
 import io.github.nerzouille.hyperrear.R
 import io.github.nerzouille.hyperrear.data.CardStyleId
+import io.github.nerzouille.hyperrear.data.CoverTap
 import io.github.nerzouille.hyperrear.rear.CardStatus
 import io.github.nerzouille.hyperrear.rear.RearState
 import io.github.nerzouille.hyperrear.ui.components.SettingsItem
@@ -59,7 +60,9 @@ fun HomeScreen(
     val extraButton by app.settings.extraButton.collectAsStateWithLifecycle(initialValue = false)
     val showTime by app.settings.showTime.collectAsStateWithLifecycle(initialValue = false)
     val cardStyle by app.settings.cardStyle.collectAsStateWithLifecycle(initialValue = CardStyleId.DEFAULT)
+    val coverTap by app.settings.coverTap.collectAsStateWithLifecycle(initialValue = CoverTap.DEFAULT)
     var choosingStyle by remember { mutableStateOf(false) }
+    var choosingCoverTap by remember { mutableStateOf(false) }
     val status by RearState.status.collectAsStateWithLifecycle()
 
     // System state can change in Settings while we're away: read it again on every resume.
@@ -74,6 +77,7 @@ fun HomeScreen(
     val batteryFree = remember(resumes) { SystemChecks.isIgnoringBatteryOptimizations(context) }
     val hasAutostartSettings = remember { SystemChecks.hasAutostartSettings(context) }
     val autostart = remember(resumes) { SystemChecks.autostartAllowed(context) }
+    val backgroundWindows = remember(resumes) { SystemChecks.backgroundWindowsAllowed(context) }
     var focus by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(resumes) {
         focus = withContext(Dispatchers.IO) { SystemChecks.canShowFocus(context) }
@@ -244,12 +248,23 @@ fun HomeScreen(
         }
 
         sectionTitle(R.string.home_section_card)
+        val cardKeys =
+            buildList {
+                add("card_style")
+                add("show_time")
+                add("extra_button")
+                add("cover_tap")
+                // Only "Open app" needs HyperOS's background-windows permission.
+                if (coverTap == CoverTap.OPEN_APP) add("cover_tap_permission")
+            }
+
+        fun cardShape(key: String) = groupShape(cardKeys.indexOf(key), cardKeys.size)
         item(key = "card_style") {
             SettingsItem(
                 title = stringResource(R.string.home_card_style),
                 summary = stringResource(cardStyle.label),
                 icon = R.drawable.ic_palette,
-                shape = groupShape(0, 3),
+                shape = cardShape("card_style"),
                 onClick = { choosingStyle = true },
             )
         }
@@ -259,7 +274,7 @@ fun HomeScreen(
                 summary = stringResource(R.string.home_show_time_summary),
                 checked = showTime,
                 onCheckedChange = { value -> app.appScope.launch { app.settings.setShowTime(value) } },
-                shape = groupShape(1, 3),
+                shape = cardShape("show_time"),
                 icon = R.drawable.ic_schedule,
             )
         }
@@ -269,9 +284,47 @@ fun HomeScreen(
                 summary = stringResource(R.string.home_extra_button_summary),
                 checked = extraButton,
                 onCheckedChange = { value -> app.appScope.launch { app.settings.setExtraButton(value) } },
-                shape = groupShape(2, 3),
+                shape = cardShape("extra_button"),
                 icon = R.drawable.ic_rear_favorite,
             )
+        }
+        item(key = "cover_tap") {
+            SettingsItem(
+                title = stringResource(R.string.home_cover_tap),
+                summary = stringResource(coverTap.label),
+                icon = R.drawable.ic_touch_app,
+                shape = cardShape("cover_tap"),
+                onClick = { choosingCoverTap = true },
+            )
+        }
+        if (coverTap == CoverTap.OPEN_APP) {
+            item(key = "cover_tap_permission") {
+                SettingsItem(
+                    title = stringResource(R.string.status_background_windows_title),
+                    summary =
+                        stringResource(
+                            when (backgroundWindows) {
+                                true -> R.string.status_background_windows_on
+                                false -> R.string.status_background_windows_off
+                                null -> R.string.status_background_windows_unknown
+                            },
+                        ),
+                    icon =
+                        when (backgroundWindows) {
+                            true -> R.drawable.ic_check_circle
+                            false -> R.drawable.ic_error
+                            null -> R.drawable.ic_info
+                        },
+                    iconTint =
+                        when (backgroundWindows) {
+                            true -> good
+                            false -> bad
+                            null -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    shape = cardShape("cover_tap_permission"),
+                    onClick = { SystemChecks.openOtherPermissions(context) },
+                )
+            }
         }
         sectionTitle(R.string.home_section_more)
         item(key = "apps") {
@@ -295,13 +348,31 @@ fun HomeScreen(
         }
     }
     if (choosingStyle) {
-        CardStyleDialog(
+        ChoiceDialog(
+            title = R.string.home_card_style,
+            choices = CardStyleId.entries,
             selected = cardStyle,
+            label = { it.label },
+            description = { it.description },
             onSelect = { style ->
                 choosingStyle = false
                 app.appScope.launch { app.settings.setCardStyle(style) }
             },
             onDismiss = { choosingStyle = false },
+        )
+    }
+    if (choosingCoverTap) {
+        ChoiceDialog(
+            title = R.string.home_cover_tap,
+            choices = CoverTap.entries,
+            selected = coverTap,
+            label = { it.label },
+            description = { it.description },
+            onSelect = { choice ->
+                choosingCoverTap = false
+                app.appScope.launch { app.settings.setCoverTap(choice) }
+            },
+            onDismiss = { choosingCoverTap = false },
         )
     }
 }
@@ -320,30 +391,51 @@ private val CardStyleId.description: Int
             CardStyleId.COVER_COLORS -> R.string.card_style_cover_colors_summary
         }
 
+private val CoverTap.label: Int
+    get() =
+        when (this) {
+            CoverTap.NONE -> R.string.cover_tap_none
+            CoverTap.OPEN_APP -> R.string.cover_tap_open_app
+            CoverTap.PLAY_PAUSE -> R.string.cover_tap_play_pause
+        }
+
+private val CoverTap.description: Int
+    get() =
+        when (this) {
+            CoverTap.NONE -> R.string.cover_tap_none_summary
+            CoverTap.OPEN_APP -> R.string.cover_tap_open_app_summary
+            CoverTap.PLAY_PAUSE -> R.string.cover_tap_play_pause_summary
+        }
+
+/** One choice among [choices], each with a label and a one-line description. */
 @Composable
-private fun CardStyleDialog(
-    selected: CardStyleId,
-    onSelect: (CardStyleId) -> Unit,
+private fun <T> ChoiceDialog(
+    title: Int,
+    choices: List<T>,
+    selected: T,
+    label: (T) -> Int,
+    description: (T) -> Int,
+    onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_card_style)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(Modifier.selectableGroup()) {
-                CardStyleId.entries.forEach { style ->
+                choices.forEach { choice ->
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .selectable(selected = style == selected, role = Role.RadioButton, onClick = { onSelect(style) })
+                            .selectable(selected = choice == selected, role = Role.RadioButton, onClick = { onSelect(choice) })
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = style == selected, onClick = null)
+                        RadioButton(selected = choice == selected, onClick = null)
                         Column(Modifier.padding(start = 16.dp)) {
-                            Text(stringResource(style.label), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(label(choice)), style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                stringResource(style.description),
+                                stringResource(description(choice)),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

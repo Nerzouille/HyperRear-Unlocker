@@ -277,8 +277,8 @@ still too.
   native card. **Never change this layout without asking the user first** (a larger-cover variant was built
   unasked and reverted on 2026-12-11; the layout of 2026-12-11 below was approved from mockups, then built):
   - Cover row, horizontal, gravity bottom:
-    - Cover `ImageView` 84×84 dp, `fitCenter`, click → open the source app on the main display (see "Cover tap"
-      under Behaviour decisions), `contentDescription` "Open the app".
+    - Cover `ImageView` 84×84 dp, `fitCenter`. Its click and `contentDescription` come from the "Cover tap" setting
+      (see Behaviour decisions); with "Nothing" it has neither.
     - Time, 12 dp after the cover, weight 1, 13 sp, `#A6FFFFFF`, tabular digits, same shadow, "01:23 / 03:45"
       (`R.string.card_time`; "1:02:03" past an hour). Both states use `DateUtils.formatElapsedTime`, the format a
       Chronometer always uses for its `%s`: RemoteViews can't change it, so "1:23" without the leading zero is
@@ -349,7 +349,12 @@ still too.
   the app checks 2 s after its process starts and requests one rebind if access is granted but the listener is
   still disconnected; Home also asks on resume. One request per event, never a loop; the red Home row (toggle
   access) stays as the fallback.
-- Cover tap (works only while the phone is unlocked, tested 2026-12-29 on **OS4.0.36.0.XEOCNXM**): the cover's click is our own
+- Cover tap setting (Home › Card › "Cover tap", `CoverTap` in `data/Settings.kt`, in the repost key): **Nothing**
+  (default: no click, no description), **Open app** (below; its summary says it works when the phone is unlocked),
+  **Play/pause** (the play/pause broadcast; description "Play"/"Pause"). Only with Open app, Home shows a row for
+  HyperOS's background-windows permission (op 10021, read like autostart through `SystemChecks.miuiOpAllowed`;
+  tapping it opens the Security app's `miui.intent.action.APP_PERM_EDITOR` page for us, else App info).
+- Open app (works only while the phone is unlocked, tested 2026-12-29 on **OS4.0.36.0.XEOCNXM**): the cover's click is our own
   broadcast (`ActionReceiver.OPEN`, carrying the app's intent: session activity, else the source notification's tap
   action, else the launch intent). The receiver starts `OpenAppActivity` (invisible, not exported, no history, not in
   recents) on display 0; it sends the app's intent with `setLaunchDisplayId(0)` and the sender background-start
@@ -453,6 +458,8 @@ The cost is in subscreencenter, not in HyperRear. Measured with `dumpsys gfxinfo
 - The trace shows a full 976×596 redraw every frame (RenderThread ~31% + GPU): the flipper's alpha fades
   overlap, so something always animates. Verdict: playing costs the same as Xiaomi's native card; paused and
   screen-off cost nothing.
+- Home scrolls smoothly on the release build (checked by hand on 2026-12-29, OS4.0.36.0); lag seen while testing
+  came from the debug build (no R8, debuggable). Judge UI smoothness on release builds only.
 - HyperRear itself: ~0.1% of a core while idle (0.23 s CPU in 5 min), 5–18 ms render CPU per post, about
   0.17 s from a state change to the post (150 ms coalescing included), one post per play/pause, ~34 MB PSS
   with its UI loaded, no alarms, jobs or wakelocks of its own.

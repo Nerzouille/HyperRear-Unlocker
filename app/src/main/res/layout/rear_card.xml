@@ -94,13 +94,14 @@
                 android:gravity="bottom"
                 android:orientation="horizontal">
 
-                <!-- Tapping the cover opens the source app (the only tap target besides the buttons). -->
+                <!-- The cover's tap and its description come from the "Cover tap" setting (none by default). -->
                 <android.widget.ImageView
                     android:id="@+id/rear_cover"
                     android:layout_width="84dp"
                     android:layout_height="84dp"
-                    android:contentDescription="@string/action_open_app"
-                    android:scaleType="fitCenter" />
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter"
+                    tools:ignore="ContentDescription" />
 
                 <!-- Elapsed / total while playing: counts by itself, no repost per second. GONE unless used. -->
                 <android.widget.Chronometer
