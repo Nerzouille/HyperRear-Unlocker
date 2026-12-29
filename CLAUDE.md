@@ -349,7 +349,7 @@ still too.
   the app checks 2 s after its process starts and requests one rebind if access is granted but the listener is
   still disconnected; Home also asks on resume. One request per event, never a loop; the red Home row (toggle
   access) stays as the fallback.
-- Cover tap (works locked and unlocked, tested 2026-12-29 on **OS4.0.36.0.XEOCNXM**): the cover's click is our own
+- Cover tap (works only while the phone is unlocked, tested 2026-12-29 on **OS4.0.36.0.XEOCNXM**): the cover's click is our own
   broadcast (`ActionReceiver.OPEN`, carrying the app's intent: session activity, else the source notification's tap
   action, else the launch intent). The receiver starts `OpenAppActivity` (invisible, not exported, no history, not in
   recents) on display 0; it asks to unlock with `requestDismissKeyguard` when the keyguard is up (shown over the lock
@@ -368,6 +368,12 @@ still too.
     shows `MIUIOP(10021): ignore` with a fresh `rejectTime`.
   - Ruled out: `miui.rear.actions` / `sa_execute_action` (the only send where subscreencenter opts in itself) is
     issued only by MAML cards (`template_layout3`, `live_update_call`), never by a RemoteViews card.
+  - **Locked phone: refused on purpose.** HyperOS checks a second per-app permission while the keyguard is up,
+    **"Show on Lock screen"** (`MIUIOP(10020)`, 锁屏显示): without it the trampoline is dropped
+    (`MIUILOG- Permission Denied Activity KeyguardLocked`, result 102, `MIUIOP(10020): ignore` with a fresh
+    `rejectTime`). We deliberately don't ask for it (user, 2026-12-29): a stray touch on a locked phone lying on a
+    table must not wake it or prompt for unlock. `OpenAppActivity`'s keyguard branch (`requestDismissKeyguard`) only
+    runs if a user grants 10020 themselves.
   - The native music card's MAML has no cover tap (only previous, play/pause, next).
   - On each cover tap subscreencenter also turns the rear display off (`goToSleepInternal[groupId =1] … reason:
     application`), as if expecting the app on the main display.
