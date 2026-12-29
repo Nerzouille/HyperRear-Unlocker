@@ -31,10 +31,10 @@ sealed interface CardStatus {
     ) : CardStatus
 }
 
-/** The rear card as last rendered, for Home's preview: the same RemoteViews, and its tint (see RenderedCard). */
+/** The rear card as last rendered, for Home's preview and the app's theme: see RenderedCard's fields. */
 class PreviewCard(
     val views: RemoteViews,
-    val tint: Int,
+    val seed: Int?,
 )
 
 /** Process-wide state shared by the listener service, the card buttons and the UI. Written on the main thread. */

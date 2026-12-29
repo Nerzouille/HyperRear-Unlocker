@@ -36,13 +36,13 @@ import io.github.nerzouille.hyperrear.media.PlaybackTime
 import io.github.nerzouille.hyperrear.data.CardStyleId
 import io.github.nerzouille.hyperrear.data.CoverTap
 import io.github.nerzouille.hyperrear.rear.style.CardStyles
+import io.github.nerzouille.hyperrear.rear.style.CoverColorsStyle
 import io.github.nerzouille.hyperrear.rear.style.GlowBackground
 import io.github.nerzouille.hyperrear.rear.style.Graphite
 import org.json.JSONObject
 import java.io.File
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -79,8 +79,8 @@ class RenderedCard(
     val extras: Bundle,
     /** The card shown while the rear screen is on (also in [extras]); Home's preview applies it too. */
     val views: RemoteViews,
-    /** The background's dominant color at full brightness, for the preview's rim light and side wall. */
-    val tint: Int,
+    /** The app theme's seed: the cover's main color (Cover colors' pick), null for no cover or a greyscale one. */
+    val seed: Int?,
     /** Small copy of the rounded cover for the notification in the shade. */
     val shadeIcon: Bitmap?,
     /** Distinct bitmap bytes in rv + rvAOD + pics. */
@@ -233,8 +233,8 @@ object CardRenderer {
                 content.cover == null,
             )
         }
-        val tint = backgrounds?.first()?.let(::tintOf) ?: Color.GRAY
-        return RenderedCard(extras, views, tint, shadeIcon, rvBytes + aodBytes + coverBytes, cpuMs)
+        val seed = if (content.cover == null || content.placeholder) null else source?.let(CoverColorsStyle::mainColor)
+        return RenderedCard(extras, views, seed, shadeIcon, rvBytes + aodBytes + coverBytes, cpuMs)
     }
 
     /**
@@ -258,32 +258,6 @@ object CardRenderer {
                 placeholder = true,
             )
         return render(context, content, CardIntents(null, previous, playPause, next, null))
-    }
-
-    /**
-     * Hue and saturation of [frame]'s colored pixels (weighted by saturation x value, so the glows count and the dark
-     * base hardly does), at full value. A grey background gives a grey tint.
-     */
-    private fun tintOf(frame: Bitmap): Int {
-        val pixels = IntArray(frame.width * frame.height)
-        frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
-        val hsv = FloatArray(3)
-        var x = 0.0
-        var y = 0.0
-        var saturation = 0.0
-        var weights = 0.0
-        for (pixel in pixels) {
-            Color.colorToHSV(pixel, hsv)
-            val weight = (hsv[1] * hsv[2]).toDouble()
-            val angle = Math.toRadians(hsv[0].toDouble())
-            x += cos(angle) * weight
-            y += sin(angle) * weight
-            saturation += hsv[1] * weight
-            weights += weight
-        }
-        if (weights < 1e-6) return Color.HSVToColor(floatArrayOf(0f, 0f, 1f))
-        val hue = ((Math.toDegrees(atan2(y, x)) + 360.0) % 360.0).toFloat()
-        return Color.HSVToColor(floatArrayOf(hue, (saturation / weights).toFloat(), 1f))
     }
 
     // Both layouts use the same IDs for these views.

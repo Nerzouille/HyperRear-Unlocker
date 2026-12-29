@@ -35,6 +35,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.runtime.remember
 import io.github.nerzouille.hyperrear.R
 
 /**
@@ -47,31 +50,49 @@ fun SettingsScaffold(
     title: String,
     onBack: (() -> Unit)?,
     header: (@Composable () -> Unit)? = null,
+    titleFont: FontFamily? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // A title font (Home's Doto) applies to both the large and the collapsed title; expanded, it is 38 sp and sits
+    // about 92 dp from the top of the screen.
+    val typography = MaterialTheme.typography
+    val barTypography =
+        remember(typography, titleFont) {
+            if (titleFont == null) {
+                typography
+            } else {
+                typography.copy(
+                    headlineMedium = typography.headlineMedium.copy(fontFamily = titleFont, fontSize = 38.sp, lineHeight = 44.sp),
+                    titleLarge = typography.titleLarge.copy(fontFamily = titleFont),
+                )
+            }
+        }
     Box(Modifier.fillMaxSize()) {
         PageBackground()
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = Color.Transparent,
             topBar = {
-                LargeTopAppBar(
-                    title = { Text(title) },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        ),
-                    navigationIcon = {
-                        if (onBack != null) {
-                            IconButton(onClick = onBack) {
-                                Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.navigate_back))
+                MaterialTheme(typography = barTypography) {
+                    LargeTopAppBar(
+                        title = { Text(title) },
+                        expandedHeight = if (titleFont == null) TopAppBarDefaults.LargeAppBarExpandedHeight else BRAND_BAR_HEIGHT,
+                        colors =
+                            TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.Transparent,
+                                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                        navigationIcon = {
+                            if (onBack != null) {
+                                IconButton(onClick = onBack) {
+                                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.navigate_back))
+                                }
                             }
-                        }
-                    },
-                    scrollBehavior = scrollBehavior,
-                )
+                        },
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             },
         ) { padding ->
             Column(Modifier.padding(top = padding.calculateTopPadding())) {
@@ -100,6 +121,10 @@ fun LazyListScope.sectionTitle(
         )
     }
 }
+
+// Home's expanded bar as tight as its title allows: the large title row grows to fit the 38 sp title, under the 64 dp
+// collapsed row, so the title's top lands ~122 dp from the top of the screen whatever height is asked (measured).
+private val BRAND_BAR_HEIGHT = TopAppBarDefaults.LargeAppBarCollapsedHeight
 
 /** Gap between the rows of a group. */
 val ROW_GAP = 2.dp

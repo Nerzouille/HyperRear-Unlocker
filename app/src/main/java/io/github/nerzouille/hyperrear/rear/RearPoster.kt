@@ -296,7 +296,7 @@ class RearPoster(
                         previewKey = null
                         return@launch
                     }
-                RearState.setPreview(PreviewCard(card.views, card.tint))
+                RearState.setPreview(PreviewCard(card.views, card.seed))
             }
     }
 
@@ -374,7 +374,7 @@ class RearPoster(
         postedKey = key
         previewJob?.cancel()
         previewKey = key
-        RearState.setPreview(PreviewCard(card.views, card.tint))
+        RearState.setPreview(PreviewCard(card.views, card.seed))
         RearState.controller = controller
         RearState.setStatus(CardStatus.Active(key.packageName, label(key.packageName)))
         postsForTrack++

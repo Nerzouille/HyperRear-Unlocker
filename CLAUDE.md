@@ -170,7 +170,9 @@ for both (`GlowColors`: top, base and up to three `GlowLayer`s in slots LEFT/MID
 background is neutral graphite: top HSV value 0.07, base 0.12, grey glows value 0.6 @0.8 (LEFT) and 0.82 @0.55
 (RIGHT), saturation 0. Styles log `colored=x%` to tune the threshold. Before this rule a black-and-white cover
 (Mariner 10) took a muddy brown-red from faint noise. HCT comes from Material Color Utilities, copied unchanged
-except the package into `mcu/`, original Apache headers kept.
+except the package into `mcu/`, original Apache headers kept, plus "// Modified by Nerzouille, 2026: package
+renamed." The theme's scheme files too; `DynamicColor.java` and `ColorSpec2021.java` also lost their Error Prone
+annotations (`@CanIgnoreReturnValue`, `@Var`: compile-time only, not on our classpath), as their headers say.
 
 ### Colors, style Cover colors (`rear/style/CoverColorsStyle.kt`)
 
@@ -392,19 +394,35 @@ still too.
 
 Stock Material 3, light and dark follow the system. Quiet: no glows, no decorative extras.
 
-- Colors (`ui/theme/Theme.kt`): our own scheme, never dynamic color. M3 "tonal spot" from the icon's violet
-  `#7B4DFF`, 2021 spec, standard contrast, generated once with the Python port of Material Color Utilities
-  (`materialyoucolor`, command in the file) and pasted as constants. Switches, section labels, icons, check marks
-  come from it; "Fix" uses its error roles.
-
-- Page (`ui/components/Page.kt`, every screen): surface, then the one brand tint rgb(139,63,166) as a vertical gradient
-  over the top 440 dp (alpha 0.16 → 0.07 at 45% → 0 light; 0.20 → 0.08 → 0 dark; never follows the cover). Edge to
+- Colors (`ui/theme/Theme.kt`): **the theme follows the cover** (all screens). M3 "tonal spot" scheme, 2021 spec,
+  standard contrast, never dynamic color (Material You).
+  - Seed: the playing cover's main color, `CoverColorsStyle.mainColor(cover)` (Cover colors' rule-1 pick, whatever
+    the card style), computed by CardRenderer and carried by `RearState.preview` (`PreviewCard.seed`).
+  - Fallback: the brand scheme from the icon's violet `#7B4DFF` when nothing plays, the cover is greyscale (graphite)
+    or the pick finds nothing. Kept **precomputed** in Theme.kt (no work for the first frame), generated with the
+    Python port `materialyoucolor` 3.1.2 (command in the file); the debug log compares it with the runtime result
+    ("Theme: brand scheme precomputed vs runtime: identical", checked 2026-12-29 in both modes).
+  - Cover schemes: computed at runtime with the vendored Java MCU (`mcu/scheme`, `mcu/dynamiccolor`, `mcu/palettes`,
+    `mcu/contrast`, `mcu/dislike`, `mcu/temperature`, upstream commit e7dd2e6), off the main thread, only when the
+    seed or the mode changes; kept in a 16-entry per-process cache so a recreated screen shows it at once.
+  - Changes crossfade over 400 ms (linear, colors interpolated by Compose's `lerp`), starting from what is on screen
+    when a change interrupts another.
+  - Everything reads the scheme: page tint (primary at the alphas below), switches, section labels, icons, check marks;
+    "Fix" uses the error roles. The rear card itself is not themed by it.
+  - Cost: +64 KB APK (ColorSpecs keeps the 2025 and 2026 specs reachable; R8 can't drop them).
+- Page (`ui/components/Page.kt`, every screen): surface, then the scheme's primary as a vertical gradient over the top
+  440 dp (alpha 0.16 → 0.07 at 45% → 0 light; 0.20 → 0.08 → 0 dark), so it follows the cover with the theme. Edge to
   edge from the very top of the screen, in its own cached layer, below all content. **No grain or paper texture**:
   white noise read as TV static and value noise as smudges in dark; dropped by the user on 2026-12-29.
-- Title "HyperRear" in Doto 900, 38 sp, 92 dp from the top, in every language (never translated). `res/font/doto_black.ttf`
-  is Doto (OFL 1.1, no Reserved Font Name) instanced at wght 900 / ROND 0 and subset to the letters of "HyperRear"
-  (5 KB, license kept in its name table) with fonttools: `varLib.instancer Doto.ttf wght=900 ROND=0`, then
-  `pyftsubset --text=HyperRear --layout-features='' --no-hinting --name-IDs='*'`. Other text uses M3 typography.
+- Title "HyperRear" in Doto 900, 38 sp, in every language (never translated), in Home's M3 `LargeTopAppBar`
+  (`SettingsScaffold(titleFont = …)`, exitUntilCollapsed like every screen): large at the top, collapsing to the small
+  bar (Doto too) on scroll, transparent while expanded (the tint shows through), `surfaceContainer` once content
+  scrolls under it. The large title row grows to fit 38 sp under the 64 dp collapsed row, so its top sits ~122 dp from
+  the top of the screen whatever `expandedHeight` says (measured; the 92 dp of the mockup needs a custom bar).
+  `res/font/doto_black.ttf` is Doto (OFL 1.1, no Reserved Font Name) instanced at wght 900 / ROND 0 and subset to
+  the letters of "HyperRear" (5 KB, license kept in its name table) with fonttools: `varLib.instancer Doto.ttf wght=900
+  ROND=0`, then `pyftsubset --text=HyperRear --layout-features='' --no-hinting --name-IDs='*'`. Other text uses M3
+  typography.
 - Preview card (`ui/CardPreview.kt`) is the **real card**: the `miui.rear.rv` RemoteViews of the last render, applied
   in the app with `RemoteViews.apply()`. No second rendering path.
   - Source: `RearState.preview`, set by RearPoster on every post, and also while same-track posts are held (rear
@@ -420,16 +438,17 @@ Stock Material 3, light and dark follow the system. Quiet: no glows, no decorati
     player, like the rear card).
   - The flipper runs while Home is visible; ViewFlipper stops itself when the window is hidden or the item is
     disposed.
-  - Depth (`cardDepth`, static): 1 dp rim, light top-left (white 0.8 tinted 25% toward the card's tint), dark
-    bottom-right. Dark theme: a 3 dp side wall bottom/right in the tint at HSV value 0.22 (#2C2C31 for the
-    placeholder) plus a short soft shadow. Light theme: no wall, a tight contact shadow. The tint
-    (`RenderedCard.tint`) is the hue and saturation of the background frame's colored pixels at full value.
+  - Depth (`cardDepth`, static), one physical rule: light comes from above. Only shadows under the card: key (2 dp
+    down, 4 dp blur) and ambient (8 dp down, 20 dp blur); light theme black tinted 15% toward primary at 0.18 / 0.12,
+    dark theme black at 0.40 / 0.30 plus a 1 dp top-edge highlight (white 8%, fading down the corners). The rim light
+    and the 3 dp side wall of the first design were dropped on 2026-12-29.
 - Rows: grouped M3 list items on `surfaceContainer`, 2 dp gaps.
   - "Show the rear card" switch; subtitle "Playing from <app>", "<app> keeps Xiaomi's card", "Turned off for <app>",
     else the generic line.
-  - Setup: one "Setup complete" row, subtitle "Notifications, autostart, battery" on one line (expands to the checks) when access, notifications, battery and autostart (when
-    readable) are fine and the listener is connected; otherwise every check, a failing one with the error icon and a
-    filled error-color "Fix" button (never a red row). The focus hint shows on its own when HyperOS says it's off.
+  - Setup: one "Setup complete" row, subtitle "Notifications, autostart, battery" on one line (expands to the checks)
+    when access, notifications, battery and autostart (when readable) are fine and the listener is connected; otherwise
+    every check, a failing one with the error icon and a filled error-color "Fix" button (never a red row). The focus
+    hint shows on its own when HyperOS says it's off.
   - Card: Card style, Cover tap (+ background-windows row only with Open app), Show time, Extra button.
   - More: Apps, About.
 - System checks run on `Dispatchers.IO` in `HomeViewModel` on every resume, never in composition.

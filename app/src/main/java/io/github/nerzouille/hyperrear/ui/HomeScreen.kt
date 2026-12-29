@@ -7,17 +7,10 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -40,12 +33,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -56,9 +46,9 @@ import io.github.nerzouille.hyperrear.data.CoverTap
 import io.github.nerzouille.hyperrear.rear.CardStatus
 import io.github.nerzouille.hyperrear.rear.RearState
 import io.github.nerzouille.hyperrear.ui.components.FixButton
-import io.github.nerzouille.hyperrear.ui.components.PageBackground
 import io.github.nerzouille.hyperrear.ui.components.ROW_GAP
 import io.github.nerzouille.hyperrear.ui.components.SettingsItem
+import io.github.nerzouille.hyperrear.ui.components.SettingsScaffold
 import io.github.nerzouille.hyperrear.ui.components.SwitchItem
 import io.github.nerzouille.hyperrear.ui.components.groupShape
 import io.github.nerzouille.hyperrear.ui.components.sectionTitle
@@ -100,146 +90,125 @@ fun HomeScreen(
             if (!granted) deniedOnce = true
         }
 
-    Box(Modifier.fillMaxSize()) {
-        PageBackground()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                ),
-            verticalArrangement = Arrangement.spacedBy(ROW_GAP),
-        ) {
-            item(key = "title") {
-                Text(
-                    stringResource(R.string.app_name),
-                    fontFamily = TitleFont,
-                    fontSize = 38.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 4.dp, top = 92.dp, bottom = 22.dp).semantics { heading() },
-                )
-            }
-            item(key = "preview") { CardPreview(Modifier.padding(bottom = 16.dp)) }
-            item(key = "enable") {
-                val summary =
-                    when (val s = status) {
-                        is CardStatus.Active -> stringResource(R.string.home_enable_playing, s.appLabel)
-                        is CardStatus.Skipped ->
-                            stringResource(if (s.native) R.string.home_enable_native else R.string.home_enable_disabled, s.appLabel)
-                        else -> stringResource(R.string.home_enable_summary)
+    SettingsScaffold(title = stringResource(R.string.app_name), onBack = null, titleFont = TitleFont) {
+        item(key = "preview") { CardPreview(Modifier.padding(bottom = 16.dp)) }
+        item(key = "enable") {
+            val summary =
+                when (val s = status) {
+                    is CardStatus.Active -> stringResource(R.string.home_enable_playing, s.appLabel)
+                    is CardStatus.Skipped ->
+                        stringResource(if (s.native) R.string.home_enable_native else R.string.home_enable_disabled, s.appLabel)
+                    else -> stringResource(R.string.home_enable_summary)
+                }
+            SwitchItem(
+                title = stringResource(R.string.home_enable),
+                summary = if (enabled) summary else stringResource(R.string.home_enable_summary),
+                checked = enabled,
+                onCheckedChange = { value -> app.appScope.launch { app.settings.setEnabled(value) } },
+                shape = groupShape(0, 1),
+            )
+        }
+
+        setup?.let { state ->
+            setupSection(
+                state = state,
+                // Access granted, card on, but the system never bound the listener (seen after an update).
+                listenerStuck = enabled && state.access && status == CardStatus.Disconnected,
+                onNotifications = {
+                    // Not granted yet: ask. Granted but switched off in Settings: only Settings can turn it back on.
+                    if (state.notificationPermission) {
+                        SystemChecks.openNotificationSettings(context)
+                    } else {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
-                SwitchItem(
-                    title = stringResource(R.string.home_enable),
-                    summary = if (enabled) summary else stringResource(R.string.home_enable_summary),
-                    checked = enabled,
-                    onCheckedChange = { value -> app.appScope.launch { app.settings.setEnabled(value) } },
-                    shape = groupShape(0, 1),
-                )
+                },
+            )
+        }
+
+        sectionTitle(R.string.home_section_card)
+        val backgroundWindows = setup?.backgroundWindows
+        val cardKeys =
+            buildList {
+                add("card_style")
+                add("cover_tap")
+                // Only "Open app" needs HyperOS's background-windows permission.
+                if (coverTap == CoverTap.OPEN_APP) add("cover_tap_permission")
+                add("show_time")
+                add("extra_button")
             }
 
-            setup?.let { state ->
-                setupSection(
-                    state = state,
-                    // Access granted, card on, but the system never bound the listener (seen after an update).
-                    listenerStuck = enabled && state.access && status == CardStatus.Disconnected,
-                    onNotifications = {
-                        // Not granted yet: ask. Granted but switched off in Settings: only Settings can turn it back on.
-                        if (state.notificationPermission) {
-                            SystemChecks.openNotificationSettings(context)
-                        } else {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    },
+        fun cardShape(key: String) = groupShape(cardKeys.indexOf(key), cardKeys.size)
+        item(key = "card_style") {
+            SettingsItem(
+                title = stringResource(R.string.home_card_style),
+                summary = stringResource(cardStyle.label),
+                icon = R.drawable.ic_palette,
+                shape = cardShape("card_style"),
+                onClick = { choosingStyle = true },
+            )
+        }
+        item(key = "cover_tap") {
+            SettingsItem(
+                title = stringResource(R.string.home_cover_tap),
+                summary = stringResource(coverTap.label),
+                icon = R.drawable.ic_touch_app,
+                shape = cardShape("cover_tap"),
+                onClick = { choosingCoverTap = true },
+            )
+        }
+        if (coverTap == CoverTap.OPEN_APP) {
+            item(key = "cover_tap_permission") {
+                CheckItem(
+                    title = stringResource(R.string.status_background_windows_title),
+                    ok = backgroundWindows,
+                    on = R.string.status_background_windows_on,
+                    off = R.string.status_background_windows_off,
+                    unknown = R.string.status_background_windows_unknown,
+                    shape = cardShape("cover_tap_permission"),
+                    onFix = { SystemChecks.openOtherPermissions(context) },
                 )
             }
+        }
+        item(key = "show_time") {
+            SwitchItem(
+                title = stringResource(R.string.home_show_time),
+                summary = stringResource(R.string.home_show_time_summary),
+                checked = showTime,
+                onCheckedChange = { value -> app.appScope.launch { app.settings.setShowTime(value) } },
+                shape = cardShape("show_time"),
+                icon = R.drawable.ic_schedule,
+            )
+        }
+        item(key = "extra_button") {
+            SwitchItem(
+                title = stringResource(R.string.home_extra_button),
+                summary = stringResource(R.string.home_extra_button_summary),
+                checked = extraButton,
+                onCheckedChange = { value -> app.appScope.launch { app.settings.setExtraButton(value) } },
+                shape = cardShape("extra_button"),
+                icon = R.drawable.ic_rear_favorite,
+            )
+        }
 
-            sectionTitle(R.string.home_section_card)
-            val backgroundWindows = setup?.backgroundWindows
-            val cardKeys =
-                buildList {
-                    add("card_style")
-                    add("cover_tap")
-                    // Only "Open app" needs HyperOS's background-windows permission.
-                    if (coverTap == CoverTap.OPEN_APP) add("cover_tap_permission")
-                    add("show_time")
-                    add("extra_button")
-                }
-
-            fun cardShape(key: String) = groupShape(cardKeys.indexOf(key), cardKeys.size)
-            item(key = "card_style") {
-                SettingsItem(
-                    title = stringResource(R.string.home_card_style),
-                    summary = stringResource(cardStyle.label),
-                    icon = R.drawable.ic_palette,
-                    shape = cardShape("card_style"),
-                    onClick = { choosingStyle = true },
-                )
-            }
-            item(key = "cover_tap") {
-                SettingsItem(
-                    title = stringResource(R.string.home_cover_tap),
-                    summary = stringResource(coverTap.label),
-                    icon = R.drawable.ic_touch_app,
-                    shape = cardShape("cover_tap"),
-                    onClick = { choosingCoverTap = true },
-                )
-            }
-            if (coverTap == CoverTap.OPEN_APP) {
-                item(key = "cover_tap_permission") {
-                    CheckItem(
-                        title = stringResource(R.string.status_background_windows_title),
-                        ok = backgroundWindows,
-                        on = R.string.status_background_windows_on,
-                        off = R.string.status_background_windows_off,
-                        unknown = R.string.status_background_windows_unknown,
-                        shape = cardShape("cover_tap_permission"),
-                        onFix = { SystemChecks.openOtherPermissions(context) },
-                    )
-                }
-            }
-            item(key = "show_time") {
-                SwitchItem(
-                    title = stringResource(R.string.home_show_time),
-                    summary = stringResource(R.string.home_show_time_summary),
-                    checked = showTime,
-                    onCheckedChange = { value -> app.appScope.launch { app.settings.setShowTime(value) } },
-                    shape = cardShape("show_time"),
-                    icon = R.drawable.ic_schedule,
-                )
-            }
-            item(key = "extra_button") {
-                SwitchItem(
-                    title = stringResource(R.string.home_extra_button),
-                    summary = stringResource(R.string.home_extra_button_summary),
-                    checked = extraButton,
-                    onCheckedChange = { value -> app.appScope.launch { app.settings.setExtraButton(value) } },
-                    shape = cardShape("extra_button"),
-                    icon = R.drawable.ic_rear_favorite,
-                )
-            }
-
-            sectionTitle(R.string.home_section_more)
-            item(key = "apps") {
-                SettingsItem(
-                    title = stringResource(R.string.home_apps),
-                    summary = stringResource(R.string.home_apps_summary),
-                    icon = R.drawable.ic_apps,
-                    shape = groupShape(0, 2),
-                    trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
-                    onClick = onOpenApps,
-                )
-            }
-            item(key = "about") {
-                SettingsItem(
-                    title = stringResource(R.string.home_about),
-                    icon = R.drawable.ic_info,
-                    shape = groupShape(1, 2),
-                    trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
-                    onClick = onOpenAbout,
-                )
-            }
+        sectionTitle(R.string.home_section_more)
+        item(key = "apps") {
+            SettingsItem(
+                title = stringResource(R.string.home_apps),
+                summary = stringResource(R.string.home_apps_summary),
+                icon = R.drawable.ic_apps,
+                shape = groupShape(0, 2),
+                trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
+                onClick = onOpenApps,
+            )
+        }
+        item(key = "about") {
+            SettingsItem(
+                title = stringResource(R.string.home_about),
+                icon = R.drawable.ic_info,
+                shape = groupShape(1, 2),
+                trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
+                onClick = onOpenAbout,
+            )
         }
     }
     if (choosingStyle) {

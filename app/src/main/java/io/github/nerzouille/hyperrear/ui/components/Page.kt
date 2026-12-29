@@ -16,18 +16,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
-/** HyperRear's one brand color, rgb(139, 63, 166). It tints the top of every page and never follows the cover. */
-private val Brand = Color(0xFF8B3FA6)
-
 /**
  * Every page's background, behind all content, from the very top of the screen (edge to edge, behind the status bar):
- * the theme's surface and the brand tint fading out over the top 440 dp. Drawn in its own layer, so scrolling the
+ * the theme's surface and its primary color fading out over the top 440 dp (the theme follows the cover, so does the
+ * tint). Drawn in its own layer, so scrolling the
  * content above never repaints it.
  */
 @Composable
 fun PageBackground(modifier: Modifier = Modifier) {
     val dark = isSystemInDarkTheme()
     val surface = MaterialTheme.colorScheme.surface
+    val primary = MaterialTheme.colorScheme.primary
     Box(
         modifier
             .fillMaxSize()
@@ -37,9 +36,9 @@ fun PageBackground(modifier: Modifier = Modifier) {
                 val (tintTop, tintMiddle) = if (dark) 0.20f to 0.08f else 0.16f to 0.07f
                 val tint =
                     Brush.verticalGradient(
-                        0f to Brand.copy(alpha = tintTop),
-                        0.45f to Brand.copy(alpha = tintMiddle),
-                        1f to Brand.copy(alpha = 0f),
+                        0f to primary.copy(alpha = tintTop),
+                        0.45f to primary.copy(alpha = tintMiddle),
+                        1f to primary.copy(alpha = 0f),
                         endY = tintHeight,
                     )
                 onDrawBehind {

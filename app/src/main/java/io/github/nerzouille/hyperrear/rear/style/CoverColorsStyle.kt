@@ -110,6 +110,16 @@ object CoverColorsStyle : CardStyle {
         return Family(count, meanTone, histogram.hct(bins.maxBy { histogram.counts[it] }))
     }
 
+    /**
+     * The cover's main color (rule 1 above), or null for a greyscale cover (or none found). The app's theme is seeded
+     * with it (CardRenderer, HyperRearTheme), whatever the card style: the same pick, not a second algorithm.
+     */
+    fun mainColor(cover: Bitmap): Int? {
+        val histogram = CoverHistogram.of(cover)
+        if (Graphite.isGreyscale(Graphite.coloredShare(histogram))) return null
+        return mainColor(histogram)?.first
+    }
+
     private fun mainColor(histogram: CoverHistogram): Pair<Int, String>? {
         for ((index, level) in levels.withIndex()) {
             val bins = histogram.passing(MIN_CHROMA, level.minTone, level.maxTone)

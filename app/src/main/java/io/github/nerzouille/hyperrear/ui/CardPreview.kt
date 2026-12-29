@@ -5,8 +5,6 @@ package io.github.nerzouille.hyperrear.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color.HSVToColor
-import android.graphics.Color.colorToHSV
 import android.text.format.DateFormat
 import android.view.MotionEvent
 import android.view.View
@@ -27,6 +25,9 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -81,7 +82,7 @@ fun CardPreview(modifier: Modifier = Modifier) {
     // Rendered again when the language changes: its texts come from resources.
     val locales = LocalConfiguration.current.locales
     val placeholder by produceState<PreviewCard?>(null, locales) {
-        value = withContext(Dispatchers.Default) { CardRenderer.placeholderCard(context).let { PreviewCard(it.views, it.tint) } }
+        value = withContext(Dispatchers.Default) { CardRenderer.placeholderCard(context).let { PreviewCard(it.views, it.seed) } }
     }
     val card = live ?: placeholder
     val dark = isSystemInDarkTheme()
@@ -90,7 +91,7 @@ fun CardPreview(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .aspectRatio(CARD_ASPECT)
-            .cardDepth(if (live != null) card?.tint else null, dark)
+            .cardDepth(MaterialTheme.colorScheme.primary, dark)
             .clip(shape)
             .background(Color.Black),
         contentAlignment = Alignment.Center,
@@ -222,65 +223,44 @@ private fun clockText(context: Context): String =
     DateFormat.format(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", System.currentTimeMillis()).toString()
 
 /**
- * The card looks extruded from the page, not floating. Both themes: a 1 dp rim, light at the top left (white tinted
- * toward the cover's color), dark at the bottom right. Dark theme: a 3 dp side wall on the bottom and right in a dark
- * tone of the cover's color (graphite for the placeholder) and a short soft shadow. Light theme: no wall, only a
- * tight contact shadow. [tint] null: the placeholder. Static: nothing here animates.
+ * Depth, one physical rule for both themes: light comes from above, so the only shadow is under the card. A tight key
+ * shadow (2 dp down, 4 dp blur) and a soft ambient one (8 dp down, 20 dp blur). Light theme: black tinted slightly
+ * toward [primary], alphas 0.18 / 0.12, so the card rests on the page. Dark theme: black at higher alphas (they hardly
+ * show on a dark page) and a 1 dp highlight along the top edge only (white 8%, following the corners). Static.
  */
 private fun Modifier.cardDepth(
-    tint: Int?,
+    primary: Color,
     dark: Boolean,
 ): Modifier =
     drawWithCache {
         val corner = CornerRadius(CARD_CORNER.toPx())
-        val wall = if (dark) 3.dp.toPx() else 0f
-        val wallColor = if (tint == null) Color(0xFF2C2C31) else Color(toneOf(tint, value = 0.22f))
-        val shadow =
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (dark) wallColor.toArgb() else android.graphics.Color.WHITE
-                if (dark) {
-                    setShadowLayer(6.dp.toPx(), 0f, 2.dp.toPx(), Color.Black.copy(alpha = 0.55f).toArgb())
-                } else {
-                    setShadowLayer(1.5.dp.toPx(), 0f, 1.dp.toPx(), Color.Black.copy(alpha = 0.18f).toArgb())
-                }
-            }
-        val highlight = if (tint == null) Color.White else Color(blend(android.graphics.Color.WHITE, toneOf(tint, value = 1f), 0.25f))
-        val rim = 1.dp.toPx()
-        val rimBrush =
-            Brush.linearGradient(
-                0f to highlight.copy(alpha = 0.8f),
-                0.35f to Color.Transparent,
-                0.65f to Color.Transparent,
-                1f to Color.Black.copy(alpha = 0.45f),
-                start = Offset.Zero,
-                end = Offset(size.width, size.height),
-            )
+        val shadowColor = if (dark) Color.Black else lerp(Color.Black, primary, 0.15f)
+
+        fun shadow(
+            dy: Float,
+            blur: Float,
+            alpha: Float,
+        ) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            // Hidden under the card: only its shadow shows.
+            color = android.graphics.Color.BLACK
+            setShadowLayer(blur, 0f, dy, shadowColor.copy(alpha = alpha).toArgb())
+        }
+        val key = shadow(2.dp.toPx(), 4.dp.toPx(), if (dark) 0.40f else 0.18f)
+        val ambient = shadow(8.dp.toPx(), 20.dp.toPx(), if (dark) 0.30f else 0.12f)
+        val edge = 1.dp.toPx()
+        // Fades out down the corners, so it reads as the top edge catching the light.
+        val highlight =
+            Brush.verticalGradient(0f to Color.White.copy(alpha = 0.08f), 1f to Color.Transparent, endY = corner.y)
         onDrawWithContent {
-            // The wall: the card's outline swept 3 dp down and right, one pixel at a time, with the shadow under its
-            // last step.
             drawIntoCanvas { canvas ->
-                canvas.nativeCanvas.drawRoundRect(wall, wall, size.width + wall, size.height + wall, corner.x, corner.y, shadow)
-            }
-            var step = 1f
-            while (step < wall) {
-                drawRoundRect(wallColor, Offset(step, step), size, corner)
-                step += 1f
+                canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, corner.x, corner.y, ambient)
+                canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, corner.x, corner.y, key)
             }
             drawContent()
-            drawRoundRect(rimBrush, Offset(rim / 2, rim / 2), Size(size.width - rim, size.height - rim), corner, style = Stroke(rim))
+            if (dark) {
+                clipRect(bottom = corner.y) {
+                    drawRoundRect(highlight, Offset(edge / 2, edge / 2), Size(size.width - edge, size.height - edge), corner, style = Stroke(edge))
+                }
+            }
         }
     }
-
-private fun toneOf(
-    color: Int,
-    value: Float,
-): Int {
-    val hsv = FloatArray(3).also { colorToHSV(color, it) }
-    return HSVToColor(floatArrayOf(hsv[0], hsv[1].coerceAtMost(0.6f), value))
-}
-
-private fun blend(
-    from: Int,
-    to: Int,
-    amount: Float,
-): Int = androidx.core.graphics.ColorUtils.blendARGB(from, to, amount)
