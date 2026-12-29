@@ -503,6 +503,10 @@ Stock Material 3, light and dark follow the system. Quiet: no glows, no decorati
   A sideloaded APK benefits only after background dexopt; to test now: `adb shell cmd package compile -f -m
   speed-profile io.github.nerzouille.hyperrear`.
 - Visible strings use American spelling, as Android does (Cover colors, Battery optimization).
+- Simplified Chinese in `values-zh-rCN/strings.xml` (2026-12-30). Names of the HyperOS settings we send people to are
+  the CN ROM's exact labels, read with aapt2 from Settings, Security and Permission controller (APKs and dumps in the
+  research folder, `zh-labels/`): 通知使用权, 自启动, 电池优化, 省电策略 / 无限制, 应用信息, 后台弹出界面, 允许受限制的设置,
+  焦点通知. HyperRear, app names, licences and the URL stay untranslated (`translatable="false"` where they are ours).
 
 ## HyperOS quirks seen on the device
 

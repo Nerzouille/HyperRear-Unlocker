@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: MIT
      Copyright (c) 2026 Nerzouille -->
 <resources>
-    <string name="app_name">HyperRear</string>
+    <string name="app_name" translatable="false">HyperRear</string>
 
     <!-- Rear card and its notification -->
     <string name="action_previous">Previous</string>
@@ -16,7 +16,7 @@
     <string name="action_repeat">Repeat</string>
     <!-- Rear card time: elapsed, then total duration, e.g. "01:23 / 03:45" or "1:02:03 / 1:10:00"
          (DateUtils.formatElapsedTime, the format Chronometer uses). -->
-    <string name="card_time">%1$s / %2$s</string>
+    <string name="card_time" translatable="false">%1$s / %2$s</string>
     <string name="channel_name">Rear screen card</string>
     <string name="channel_description">Keeps the Now playing card on the rear screen. It must stay posted for the card to stay.</string>
     <string name="unknown_title">Now playing</string>
@@ -101,9 +101,9 @@
     <string name="about_title">About</string>
     <string name="about_version">Version</string>
     <string name="about_source">Source code</string>
-    <string name="about_source_url">https://github.com/Nerzouille/HyperRear-Unlocker</string>
+    <string name="about_source_url" translatable="false">https://github.com/Nerzouille/HyperRear-Unlocker</string>
     <string name="about_license">License</string>
-    <string name="about_license_summary">MIT</string>
+    <string name="about_license_summary" translatable="false">MIT</string>
     <string name="about_credits">Icons</string>
     <string name="about_credits_summary">Material Symbols by Google, Apache License 2.0</string>
     <string name="about_credits_colors">Card colors</string>
