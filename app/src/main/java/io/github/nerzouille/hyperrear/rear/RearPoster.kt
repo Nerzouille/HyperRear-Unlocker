@@ -277,7 +277,10 @@ class RearPoster(
         renderJob?.cancel()
         val open = controller.sessionActivity ?: sourceNotification(key.packageName)?.contentIntent ?: launchIntent(key.packageName)
         val custom = key.extra?.let { ActionReceiver.custom(context, it.action) }
-        val intents = CardIntents(open, actionIntents.first, actionIntents.second, actionIntents.third, custom)
+        // The cover goes through ActionReceiver and OpenAppActivity: a tap on the rear card launches on the rear display,
+        // where HyperOS refuses apps. The notification keeps the app's own intent (the shade opens it on the main display).
+        val cover = open?.let { OpenAppActivity.coverIntent(context, it) }
+        val intents = CardIntents(cover, actionIntents.first, actionIntents.second, actionIntents.third, custom)
         renderJob =
             scope.launch {
                 val card =

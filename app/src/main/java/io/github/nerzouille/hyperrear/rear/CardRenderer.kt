@@ -58,6 +58,7 @@ class CardContent(
 )
 
 class CardIntents(
+    /** The cover's click: our broadcast that opens the source app on the main display ([OpenAppActivity.coverIntent]). */
     val open: PendingIntent?,
     val previous: PendingIntent,
     val playPause: PendingIntent,
@@ -162,7 +163,8 @@ object CardRenderer {
                 setViewVisibility(R.id.rear_pause, if (content.playing) toggle else View.GONE)
                 setViewVisibility(R.id.rear_previous, if (buttons.previous) View.VISIBLE else View.INVISIBLE)
                 setViewVisibility(R.id.rear_next, if (buttons.next) View.VISIBLE else View.INVISIBLE)
-                intents.open?.let { setOnClickPendingIntent(R.id.rear_root, it) }
+                // Only the cover opens the app: a tap anywhere on the card fired while swiping between rear cards.
+                intents.open?.let { setOnClickPendingIntent(R.id.rear_cover, it) }
                 setOnClickPendingIntent(R.id.rear_previous, intents.previous)
                 setOnClickPendingIntent(R.id.rear_play, intents.playPause)
                 setOnClickPendingIntent(R.id.rear_pause, intents.playPause)

@@ -79,6 +79,15 @@
             </intent-filter>
         </service>
 
+        <!-- Cover tap trampoline: opens the source app on the main display (see OpenAppActivity). -->
+        <activity
+            android:name=".rear.OpenAppActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Card buttons: explicit broadcasts from our own PendingIntents only. -->
         <receiver
             android:name=".rear.ActionReceiver"

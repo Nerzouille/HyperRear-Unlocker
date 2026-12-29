@@ -94,11 +94,12 @@
                 android:gravity="bottom"
                 android:orientation="horizontal">
 
+                <!-- Tapping the cover opens the source app (the only tap target besides the buttons). -->
                 <android.widget.ImageView
                     android:id="@+id/rear_cover"
                     android:layout_width="84dp"
                     android:layout_height="84dp"
-                    android:importantForAccessibility="no"
+                    android:contentDescription="@string/action_open_app"
                     android:scaleType="fitCenter" />
 
                 <!-- Elapsed / total while playing: counts by itself, no repost per second. GONE unless used. -->

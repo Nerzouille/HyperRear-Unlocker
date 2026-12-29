@@ -266,7 +266,7 @@ still too.
 
 ### Layout `rv` (screen on)
 
-- Root `FrameLayout`, black background, click → open the source app.
+- Root `FrameLayout`, black background, no click (a whole-card tap fired while swiping between rear cards).
 - `ViewFlipper` (`rear_flipper`) with 5 `ImageView` (`centerCrop`, match parent) for the frames, while playing.
 - Paused: the flipper is `GONE` and `rear_background_still` (an `ImageView` before it, `GONE` by default) shows
   frame 0. Only `setViewVisibility` / `setImageViewBitmap` are used: never call `ViewFlipper` methods through
@@ -277,7 +277,8 @@ still too.
   native card. **Never change this layout without asking the user first** (a larger-cover variant was built
   unasked and reverted on 2026-12-11; the layout of 2026-12-11 below was approved from mockups, then built):
   - Cover row, horizontal, gravity bottom:
-    - Cover `ImageView` 84×84 dp, `fitCenter`.
+    - Cover `ImageView` 84×84 dp, `fitCenter`, click → open the source app on the main display (see "Cover tap"
+      under Behaviour decisions), `contentDescription` "Open the app".
     - Time, 12 dp after the cover, weight 1, 13 sp, `#A6FFFFFF`, tabular digits, same shadow, "01:23 / 03:45"
       (`R.string.card_time`; "1:02:03" past an hour). Both states use `DateUtils.formatElapsedTime`, the format a
       Chronometer always uses for its `%s`: RemoteViews can't change it, so "1:23" without the leading zero is
@@ -348,6 +349,28 @@ still too.
   the app checks 2 s after its process starts and requests one rebind if access is granted but the listener is
   still disconnected; Home also asks on resume. One request per event, never a loop; the red Home row (toggle
   access) stays as the fallback.
+- Cover tap (works locked and unlocked, tested 2026-12-29 on **OS4.0.36.0.XEOCNXM**): the cover's click is our own
+  broadcast (`ActionReceiver.OPEN`, carrying the app's intent: session activity, else the source notification's tap
+  action, else the launch intent). The receiver starts `OpenAppActivity` (invisible, not exported, no history, not in
+  recents) on display 0; it asks to unlock with `requestDismissKeyguard` when the keyguard is up (shown over the lock
+  screen, turns the screen on), sends the app's intent with `setLaunchDisplayId(0)` and the sender background-start
+  opt-in, then finishes. The shade notification keeps the app's own intent. Why each step:
+  - subscreencenter fires a RemoteViews click with **launch display 1**, and HyperOS refuses every app there
+    (`should not allow app = <pkg> show on rear display`, `aborted activity … show on rear display`, result 102).
+    Android's background check passed (`BAL_ALLOW_VISIBLE_WINDOW [realCaller]`): the display is the only problem.
+  - An activity PendingIntent of ours created with `setLaunchDisplayId(0)` (and the creator opt-in) is refused the
+    same way: the sender's `mLaunchDisplayId=1` wins over the creator's options.
+  - A **broadcast** carries subscreencenter's background-start right to our receiver for a short while
+    (`BAL_ALLOW_TOKEN`), so the receiver may start an activity on display 0.
+  - HyperOS adds its own per-app check: **"Open new windows while running in the background"** (`MIUIOP(10021)`,
+    后台弹出界面, off for sideloaded apps; Settings › Apps › HyperRear › Other permissions). Without it the start is
+    dropped silently (`MIUILOG- Permission Denied Activity`, `Abort background activity starts`); `appops get <pkg>`
+    shows `MIUIOP(10021): ignore` with a fresh `rejectTime`.
+  - Ruled out: `miui.rear.actions` / `sa_execute_action` (the only send where subscreencenter opts in itself) is
+    issued only by MAML cards (`template_layout3`, `live_update_call`), never by a RemoteViews card.
+  - The native music card's MAML has no cover tap (only previous, play/pause, next).
+  - On each cover tap subscreencenter also turns the rear display off (`goToSleepInternal[groupId =1] … reason:
+    application`), as if expecting the app on the main display.
 - Channel `rear_card`, IMPORTANCE_LOW. A user swipe of our notification suppresses reposts until the track changes.
 - Home shows: notification access (+ restricted-settings hint when sideloaded), notifications permission, autostart
   (MIUI op 10008, read via hidden `AppOpsManager.checkOpNoThrow(int,int,String)`, allowed by hidden-API policy on

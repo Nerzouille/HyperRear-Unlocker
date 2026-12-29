@@ -9,6 +9,7 @@
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_next">Next</string>
+    <string name="action_open_app">Open the app</string>
     <string name="action_like">Like</string>
     <string name="action_unlike">Remove like</string>
     <string name="action_shuffle">Shuffle</string>

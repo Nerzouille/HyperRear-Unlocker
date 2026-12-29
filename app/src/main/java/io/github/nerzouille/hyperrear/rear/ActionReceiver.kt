@@ -19,6 +19,9 @@ class ActionReceiver : BroadcastReceiver() {
         private const val CUSTOM = "io.github.nerzouille.hyperrear.action.CUSTOM"
         private const val EXTRA_CUSTOM_ACTION = "custom_action"
 
+        /** The cover: open the source app on the main display (see [OpenAppActivity]). */
+        const val OPEN = "io.github.nerzouille.hyperrear.action.OPEN"
+
         fun intents(context: Context): Triple<PendingIntent, PendingIntent, PendingIntent> =
             Triple(pending(context, PREVIOUS, 1), pending(context, PLAY_PAUSE, 2), pending(context, NEXT, 3))
 
@@ -51,6 +54,10 @@ class ActionReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
+        if (intent.action == OPEN) {
+            OpenAppActivity.start(context, intent)
+            return
+        }
         val controller = RearState.controller
         if (controller == null) {
             Log.d { "Action ${intent.action} with no tracked session" }
