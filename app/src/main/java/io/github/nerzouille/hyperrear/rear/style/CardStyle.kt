@@ -3,6 +3,7 @@
 
 package io.github.nerzouille.hyperrear.rear.style
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import io.github.nerzouille.hyperrear.data.CardStyleId
@@ -11,8 +12,9 @@ import io.github.nerzouille.hyperrear.data.CardStyleId
  * A card style draws the card's background from the cover. Every style uses the same layouts, view IDs and rules
  * (see CardRenderer): it only returns bitmaps, which CardRenderer puts into the background ImageViews.
  *
- * To add a style: a [CardStyleId] entry (its stored key and default), an object implementing this, a line in
- * [CardStyles.of], and its name in strings.xml (CardStyleNames in the UI).
+ * To add a style: a [CardStyleId] entry (its stored key; the entries' order is the picker's), an object implementing
+ * this, a line in [CardStyles.of], and its name and summary in strings.xml (labels in HomeScreen). Beyond the
+ * background a style may change the artist color, the case, the cover, the title (as bitmaps) and play/pause's color.
  */
 interface CardStyle {
     /**
@@ -23,13 +25,37 @@ interface CardStyle {
         cover: Bitmap,
         moving: Boolean,
     ): List<Bitmap>
+
+    /** Never moves, even while playing: one background, no flipper (Dot). */
+    val static: Boolean get() = false
+
+    /** Artist line color; null keeps the layouts' white 55%. Set with RemoteViews.setTextColor. */
+    val artistColor: Int? get() = null
+
+    /** Title and artist in uppercase. */
+    val uppercase: Boolean get() = false
+
+    /** Play/pause in the accent red (rear_play_dot / rear_pause_dot, tinted in XML). */
+    val accentPlayPause: Boolean get() = false
+
+    /** The cover as the card shows it, 240 px with its rounded corners cut in; null: the plain rounded cover. */
+    fun cover(source: Bitmap): Bitmap? = null
+
+    /** The title drawn into bitmap tiles of at most 256 px (rear_title_tile_*); null: the title TextView. */
+    fun titleTiles(
+        context: Context,
+        title: CharSequence,
+    ): List<Bitmap>? = null
 }
 
 object CardStyles {
     fun of(id: CardStyleId): CardStyle =
         when (id) {
-            CardStyleId.GLOW -> GlowStyle
             CardStyleId.COVER_COLORS -> CoverColorsStyle
+            CardStyleId.GLOW -> GlowStyle
+            CardStyleId.FLUID -> FluidStyle
+            CardStyleId.CANVAS -> CanvasStyle
+            CardStyleId.DOT -> DotStyle
         }
 }
 

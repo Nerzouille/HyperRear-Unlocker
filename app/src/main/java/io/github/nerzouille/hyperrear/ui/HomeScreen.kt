@@ -131,10 +131,10 @@ fun HomeScreen(
         val cardKeys =
             buildList {
                 add("card_style")
-                add("cover_tap")
-                if (backgroundWindowsDenied) add("cover_tap_permission")
                 add("show_time")
                 add("extra_button")
+                add("cover_tap")
+                if (backgroundWindowsDenied) add("cover_tap_permission")
             }
 
         fun cardShape(key: String) = groupShape(cardKeys.indexOf(key), cardKeys.size)
@@ -146,20 +146,6 @@ fun HomeScreen(
                 shape = cardShape("card_style"),
                 onClick = { choosingStyle = true },
             )
-        }
-        item(key = "cover_tap") {
-            SettingsItem(
-                title = stringResource(R.string.home_cover_tap),
-                summary = stringResource(coverTap.label),
-                icon = R.drawable.ic_touch_app,
-                shape = cardShape("cover_tap"),
-                onClick = { choosingCoverTap = true },
-            )
-        }
-        if (backgroundWindowsDenied && state != null) {
-            item(key = "cover_tap_permission") {
-                CheckRow(Check.BACKGROUND_WINDOWS, state, cardShape("cover_tap_permission"), onNotifications, Modifier.animateItem())
-            }
         }
         item(key = "show_time") {
             SwitchItem(
@@ -180,6 +166,20 @@ fun HomeScreen(
                 shape = cardShape("extra_button"),
                 icon = R.drawable.ic_rear_favorite,
             )
+        }
+        item(key = "cover_tap") {
+            SettingsItem(
+                title = stringResource(R.string.home_cover_tap),
+                summary = stringResource(coverTap.label),
+                icon = R.drawable.ic_touch_app,
+                shape = cardShape("cover_tap"),
+                onClick = { choosingCoverTap = true },
+            )
+        }
+        if (backgroundWindowsDenied && state != null) {
+            item(key = "cover_tap_permission") {
+                CheckRow(Check.BACKGROUND_WINDOWS, state, cardShape("cover_tap_permission"), onNotifications, Modifier.animateItem())
+            }
         }
 
         sectionTitle(R.string.home_section_more)
@@ -276,15 +276,21 @@ fun HomeScreen(
 private val CardStyleId.label: Int
     get() =
         when (this) {
-            CardStyleId.GLOW -> R.string.card_style_glow
             CardStyleId.COVER_COLORS -> R.string.card_style_cover_colors
+            CardStyleId.GLOW -> R.string.card_style_glow
+            CardStyleId.FLUID -> R.string.card_style_fluid
+            CardStyleId.CANVAS -> R.string.card_style_canvas
+            CardStyleId.DOT -> R.string.card_style_dot
         }
 
 private val CardStyleId.description: Int
     get() =
         when (this) {
-            CardStyleId.GLOW -> R.string.card_style_glow_summary
             CardStyleId.COVER_COLORS -> R.string.card_style_cover_colors_summary
+            CardStyleId.GLOW -> R.string.card_style_glow_summary
+            CardStyleId.FLUID -> R.string.card_style_fluid_summary
+            CardStyleId.CANVAS -> R.string.card_style_canvas_summary
+            CardStyleId.DOT -> R.string.card_style_dot_summary
         }
 
 private val CoverTap.label: Int

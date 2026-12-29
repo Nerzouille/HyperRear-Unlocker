@@ -58,6 +58,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nerzouille.hyperrear.rear.CardRenderer
 import io.github.nerzouille.hyperrear.rear.PreviewCard
 import io.github.nerzouille.hyperrear.rear.RearState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import io.github.nerzouille.hyperrear.data.CardStyleId
+import io.github.nerzouille.hyperrear.R
+import io.github.nerzouille.hyperrear.HyperRearApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -85,6 +91,8 @@ fun CardPreview(modifier: Modifier = Modifier) {
         value = withContext(Dispatchers.Default) { CardRenderer.placeholderCard(context).let { PreviewCard(it.views, it.seed) } }
     }
     val card = live ?: placeholder
+    val app = context.applicationContext as HyperRearApp
+    val style by app.settings.cardStyle.collectAsStateWithLifecycle(initialValue = CardStyleId.DEFAULT)
     val dark = isSystemInDarkTheme()
     val shape = RoundedCornerShape(CARD_CORNER)
     BoxWithConstraints(
@@ -113,7 +121,8 @@ fun CardPreview(modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            RearChrome()
+            // Dot sets the preview's clock in Doto too. On the rear screen the pill is Xiaomi's and keeps its font.
+            RearChrome(dotClock = live != null && style == CardStyleId.DOT)
         }
         Box(
             Modifier
@@ -178,7 +187,7 @@ private fun clickableAt(
  * (measured on the device: 43.7x18.5 dp at 283, 20 dp). In the card's own dp, scaled with it.
  */
 @Composable
-private fun RearChrome() {
+private fun RearChrome(dotClock: Boolean) {
     val context = LocalContext.current
     Canvas(Modifier.fillMaxSize()) {
         val radius = LENS_RADIUS.toPx()
@@ -207,6 +216,8 @@ private fun RearChrome() {
             style =
                 TextStyle(
                     color = Color.White.copy(alpha = 0.72f),
+                    fontFamily = if (dotClock) DotoFont else null,
+                    fontWeight = if (dotClock) FontWeight.Black else null,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                     fontFeatureSettings = "tnum",
@@ -214,6 +225,8 @@ private fun RearChrome() {
         )
     }
 }
+
+private val DotoFont = FontFamily(Font(R.font.doto_black, FontWeight.Black))
 
 private val LENS_CENTER_X = 55.dp
 private val LENS_CENTERS_Y = listOf(60.dp, 160.dp)

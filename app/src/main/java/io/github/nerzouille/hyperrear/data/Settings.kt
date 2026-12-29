@@ -28,11 +28,22 @@ data class AppRules(
 enum class CardStyleId(
     val key: String,
 ) {
-    /** Dominant hue, a vivid main glow and a pastel accent (the original style). */
-    GLOW("glow"),
+    // Stored by key: the order is only the picker's.
 
     /** The cover's own colors, chosen the way Xiaomi's native music card does. */
     COVER_COLORS("cover_colors"),
+
+    /** Dominant hue, a vivid main glow and a pastel accent (the original style). */
+    GLOW("glow"),
+
+    /** Soft drops of the cover's main color that drift and change shape. */
+    FLUID("fluid"),
+
+    /** The cover itself, enlarged and blurred, drifting slowly. */
+    CANVAS("canvas"),
+
+    /** Dot-matrix: halftone cover, Doto title, red play/pause, static. */
+    DOT("dot"),
     ;
 
     companion object {

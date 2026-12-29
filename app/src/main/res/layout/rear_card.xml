@@ -139,6 +139,42 @@
                     android:visibility="gone" />
             </LinearLayout>
 
+            <!-- Dot's title: Doto drawn into bitmaps (an app font doesn't load in subscreencenter), up to three tiles of at
+                 most 256 px. GONE unless used; the title TextView is GONE then. -->
+            <LinearLayout
+                android:id="@+id/rear_title_tiles"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="start"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <android.widget.ImageView
+                    android:id="@+id/rear_title_tile_0"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="yes"
+                    android:visibility="gone"
+                    tools:ignore="ContentDescription" />
+
+                <android.widget.ImageView
+                    android:id="@+id/rear_title_tile_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone"
+                    tools:ignore="ContentDescription" />
+
+                <android.widget.ImageView
+                    android:id="@+id/rear_title_tile_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone"
+                    tools:ignore="ContentDescription" />
+            </LinearLayout>
+
             <!-- Medium weight: subscreencenter renders textStyle="bold", fontFamily="sans-serif-medium" and
                  textFontWeight at the system font's regular weight; only the variable font's wght axis takes
                  (checked on the device, 2026-12-11). -->
@@ -213,6 +249,27 @@
                 android:contentDescription="@string/action_pause"
                 android:padding="2.5dp"
                 android:src="@drawable/ic_rear_pause" />
+
+            <!-- Dot's play/pause, in the accent red: the same glyphs tinted in XML (no setter on these views). -->
+            <android.widget.ImageView
+                android:id="@+id/rear_play_dot"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/action_play"
+                android:padding="2.5dp"
+                android:src="@drawable/ic_rear_play"
+                android:tint="#FFD71921"
+                android:visibility="gone" />
+
+            <android.widget.ImageView
+                android:id="@+id/rear_pause_dot"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/action_pause"
+                android:padding="2.5dp"
+                android:src="@drawable/ic_rear_pause"
+                android:tint="#FFD71921"
+                android:visibility="gone" />
 
             <FrameLayout
                 android:layout_width="0dp"

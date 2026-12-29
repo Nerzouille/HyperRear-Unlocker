@@ -100,6 +100,10 @@ can't change after creation, so a different importance needs a new channel ID.
 
 ## Hard rules (each one came from a crash or a visible bug)
 
+- **No app fonts on the rear card.** subscreencenter inflates our RemoteViews with a restricted context, and a
+  TextView doesn't load an app's font there: `android:fontFamily="@font/..."` shows the system font on the rear
+  screen (it works in Home's preview, which applies the views in our process). Tested 2026-12-30. Text in an app font
+  must be drawn into bitmaps (Dot's title).
 - **Fully qualified framework view tags.** subscreencenter inflates through AppCompat, which swaps short-named
   `ImageView` / `TextView` for `AppCompatImageView` / `AppCompatTextView`. RemoteViews then refuses the
   setters (`RemoteViews$ActionException: view: androidx.appcompat.widget.AppCompatImageView can't use method
@@ -160,11 +164,41 @@ can't change after creation, so a different importance needs a new channel ID.
 
 ## Final design (last approved build: keep exactly; the user said the colors are perfect)
 
-Card styles (Home › Card › "Card style", `CardStyleId` in `data/Settings.kt`): **Glow** (default, below) and
-**Cover colors** (next section). Each style is one object in `rear/style/` implementing `CardStyle`: it only
-returns background frames; layouts, view IDs and every hard rule are shared. `GlowBackground` paints the frames
-for both (`GlowColors`: top, base and up to three `GlowLayer`s in slots LEFT/MIDDLE/RIGHT). To add a style: a
-`CardStyleId` entry, an object, a line in `CardStyles.of`, its strings and the label in HomeScreen.
+Card styles (Home › Card › "Card style", `CardStyleId` in `data/Settings.kt`, stored by key; picker order = enum
+order): **Cover colors**, **Glow** (still the default), **Fluid**, **Canvas**, **Dot**. Each style is one
+object in `rear/style/` implementing `CardStyle`: it returns background frames, and may also set the artist color
+(`setTextColor`, works on the rear screen), uppercase, a static card (no flipper even while playing), its own cover
+bitmap, the title as bitmap tiles and the red play/pause. Layouts, view IDs and every hard rule are shared.
+`GlowBackground` paints the frames of Cover colors and Glow (`GlowColors`: top, base and up to three
+`GlowLayer`s in slots LEFT/MIDDLE/RIGHT); `SoftFrames` those of Canvas and Fluid (a 64×39 sketch, three box blurs,
+enlarged to 128×78). To add a style: a `CardStyleId` entry, an object, a line in `CardStyles.of`, its strings and
+the labels in HomeScreen.
+
+- **Graphite** is not a style (it was one for a day, dropped by the user on 2026-12-30): only the automatic fallback
+  for greyscale covers, below.
+- **Canvas** (`CanvasStyle`): the cover cropped to the card, zoomed 1.08–1.15, blurred (radius 4 at 64 px, 3
+  passes), saturation 1.3, brightness 0.7; black scrim 0.86 → 0.55 at 30% → 0.12 at 60% → 0 at 78%; artist white
+  72%. Playing: 5 frames on a closed loop of zoom and a small offset (x 3%, y 2.5%); frame 0 (zoom 1.15) is the
+  still. Brightness cap: frame 0's blurred sketch (before the scrim) has its mean luminance measured; above 0.24,
+  every frame is darkened by the same factor down to 0.24, so the white controls read on light covers. Measured:
+  pasSommeil. 0.115, WINDOW SHOPPER 0.166, Double P Majuscule 0.220 (untouched), 4D 0.392 (×0.61). Logged as
+  "Canvas mean luminance".
+- **Fluid** (`FluidStyle`): `CoverPalette`'s main color: base tone 10 chroma 20, three drops (tones 50, 70, 28,
+  chroma ≥ 40) whose outlines are circles with two waves (one turning with the loop, one against it at twice the
+  speed), drifting on ellipses, blurred (radius 5), brightness 0.88, top scrim of the base (value × 0.6) at 75%
+  fading by 55%. Greyscale: grey drops.
+- **Dot** (`DotStyle`), Nothing-like, the one surprise: flat #0A0A0A (an 8×5 bitmap in the still view), static
+  playing or paused. Cover: halftone on #141414 in the rounded square, greyscale × contrast 1.35 × brightness 1.15,
+  dots every 9 px, diameter 55% of the pitch × 1.45 × √luminance (area follows luminance; at full white 80% of the
+  pitch). Title: Doto 900 uppercase white, drawn into up to 3 tiles of ≤ 197×~70 px (bitmap density set to the rear
+  screen's 450 dpi, so 1:1 there), ellipsized to the 591 px column; letters Doto lacks fall back to the system font
+  inside the bitmap. rvAOD stays light: the title TextView (system font, uppercase, white), no tiles. Artist: system
+  font, uppercase, #9A9A9A (user's choice, 2026-12-30). Play/pause:
+  `rear_play_dot` / `rear_pause_dot`, the same glyphs with `android:tint="#FFD71921"` in XML. The preview's clock
+  pill uses Doto with Dot; the rear screen's pill is Xiaomi's and can't be changed.
+- `CoverPalette` (`rear/style/CoverPalette.kt`) holds Cover colors' HCT pick (rules 1–3 below), moved unchanged on
+  2026-12-30 (checked on the device: 15 renders of 9 covers through the old and the new code, identical colors and
+  log lines). Cover colors, Fluid and the app theme use it.
 
 **Greyscale (every style, `Graphite`):** if under 5% of the cover's pixels have HCT chroma ≥ 20 at tone 5–95, the
 background is neutral graphite: top HSV value 0.07, base 0.12, grey glows value 0.6 @0.8 (LEFT) and 0.82 @0.55
@@ -428,9 +462,10 @@ Stock Material 3, light and dark follow the system. Quiet: no glows, no decorati
   one line) so the bar's styles can't change it. The font is declared `Font(R.font.doto_black, FontWeight.Black)`, so
   no bold is synthesized. Gap from the expanded title to the card: 23 dp (the bar's own title padding).
   `res/font/doto_black.ttf` is Doto (OFL 1.1, no Reserved Font Name) instanced at wght 900 / ROND 0 and subset to
-  the letters of "HyperRear" (5 KB, license kept in its name table) with fonttools: `varLib.instancer Doto.ttf wght=900
-  ROND=0`, then `pyftsubset --text=HyperRear --layout-features='' --no-hinting --name-IDs='*'`. Other text uses M3
-  typography.
+  Latin (Home's title, Dot's title tiles and preview clock): 130 KB, ~8 KB compressed in the APK (the dots repeat),
+  license kept in its name table. fonttools: `varLib.instancer Doto.ttf wght=900 ROND=0`, then `pyftsubset
+  --unicodes="U+0020-007E,U+00A0-017F,U+0192,U+02C6,U+02DC,U+2010-2027,U+2030-203A,U+2044,U+20AC,U+2122,U+2190-2193,
+  U+2212" --layout-features='kern' --no-hinting --name-IDs='*'`. Other text uses M3 typography.
 - Preview card (`ui/CardPreview.kt`) is the **real card**: the `miui.rear.rv` RemoteViews of the last render, applied
   in the app with `RemoteViews.apply()`. No second rendering path.
   - Source: `RearState.preview`, set by RearPoster on every post, and also while same-track posts are held (rear
@@ -457,8 +492,8 @@ Stock Material 3, light and dark follow the system. Quiet: no glows, no decorati
     for 3 s, notification access (+ restricted-settings hint when sideloaded), notifications, autostart when readable
     and refused, battery), with only the failing rows: error icon and a filled error-color "Fix" button (never a red
     row). A fixed row leaves with the list's item animation (`animateItem`, section titles too).
-  - Card: Card style, Cover tap (+ a failing background-windows row under it only while Open app is set and HyperOS
-    refuses it), Show time, Extra button.
+  - Card: Card style, Show time, Extra button, Cover tap (+ a failing background-windows row under it only while
+    Open app is set and HyperOS refuses it).
   - More: Apps, Permissions ("All set" or "Something needs fixing"; icon `verified_user`), About.
 - Permissions is its own screen (`ui/PermissionsScreen.kt`, route "permissions", like Apps and About): every check with
   its state, background windows only with Open app, the focus hint when HyperOS says it's off. Rows (`CheckRow`) are
@@ -544,6 +579,14 @@ The cost is in subscreencenter, not in HyperRear. Measured with `dumpsys gfxinfo
 - HyperRear itself: ~0.1% of a core while idle (0.23 s CPU in 5 min), 5–18 ms render CPU per post, about
   0.17 s from a state change to the post (150 ms coalescing included), one post per play/pause, ~34 MB PSS
   with its UI loaded, no alarms, jobs or wakelocks of its own.
+- Styles of 2026-12-30 (release build, Show time on, card playing for KDE Connect's session; Glow measured again
+  alongside): Canvas 122 fps / 30%, Fluid 131 fps / 30%, Glow 121 fps / 29%, Dot 2 fps / 1% (the Chronometer's
+  ticks; static otherwise). Paused: 0 fps for all four. Rear screen off: 0 fps (Fluid, Dot). Render CPU per post:
+  Canvas ~21 ms, Fluid ~20 ms, Dot ~17 ms. Bitmaps: Canvas and Fluid like Glow (rv 430 080 B, rvAOD 270 336 B);
+  Dot: rv = halftone cover 230 400 B + 160 B background + title tiles (~55-70 KB each), 389 600 B with 3 tiles;
+  rvAOD = 230 560 B (no tiles).
+  When measuring "paused", mind KDE Connect: when Metrolist pauses, the card moves to its playing session.
+  `input -d 1 keyevent KEYCODE_SLEEP` also turns the main screen off: don't use it (ask the user).
 - Developer options "Stay awake" (`stay_on_while_plugged_in`) keeps the rear screen on while plugged in: turn
   it off for realistic measurements. The rear screen times out after ~3 min on its own.
 

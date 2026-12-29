@@ -35,6 +35,7 @@ import io.github.nerzouille.hyperrear.media.ExtraAction
 import io.github.nerzouille.hyperrear.media.PlaybackTime
 import io.github.nerzouille.hyperrear.data.CardStyleId
 import io.github.nerzouille.hyperrear.data.CoverTap
+import io.github.nerzouille.hyperrear.rear.style.CardStyle
 import io.github.nerzouille.hyperrear.rear.style.CardStyles
 import io.github.nerzouille.hyperrear.rear.style.CoverColorsStyle
 import io.github.nerzouille.hyperrear.rear.style.GlowBackground
@@ -133,6 +134,8 @@ object CardRenderer {
             R.id.rear_background_4,
         )
 
+    private val titleTileIds = intArrayOf(R.id.rear_title_tile_0, R.id.rear_title_tile_1, R.id.rear_title_tile_2)
+
     private val paramJson: String =
         JSONObject().put("rear_param_v1", JSONObject().put("business", BUSINESS)).toString()
 
@@ -150,16 +153,21 @@ object CardRenderer {
         val source = (content.cover ?: placeholder(context))?.let(::software)
         if (BuildConfig.DEBUG && content.cover != null && source != null) dumpCover(context, source, content.title)
         val roundedCover = source?.let(::roundedCover)
+        // Home's placeholder has no style: graphite background, the layouts' defaults.
+        val style = if (content.placeholder) null else CardStyles.of(content.style)
+        // The cover on the card itself (Dot: halftone); pics and the shade keep the plain rounded cover.
+        val cardCover = source?.let { style?.cover(it) } ?: roundedCover
         // Only a playing card moves: a running flipper keeps the rear screen redrawing at the display's rate.
-        val moving = MOVING_BACKGROUND && content.playing
+        val moving = MOVING_BACKGROUND && content.playing && style?.static != true
         val backgrounds =
             source?.let {
-                if (content.placeholder) GlowBackground.frames(Graphite.placeholder, moving) else CardStyles.of(content.style).backgrounds(it, moving)
+                if (style == null) GlowBackground.frames(Graphite.placeholder, moving) else style.backgrounds(it, moving)
             }
+        val titleTiles = style?.titleTiles(context, content.title)
 
         val views =
             RemoteViews(context.packageName, R.layout.rear_card).apply {
-                bindTrack(content, roundedCover)
+                bindTrack(content, style, cardCover, titleTiles)
                 // Null with the "Show time" setting off: both time views stay GONE.
                 bindTime(context, content.time)
                 if (moving) {
@@ -173,20 +181,29 @@ object CardRenderer {
                 // session doesn't advertise is INVISIBLE, not GONE, so the others keep their place in the row.
                 val buttons = content.buttons
                 val toggle = if (buttons.playPause) View.VISIBLE else View.INVISIBLE
-                setViewVisibility(R.id.rear_play, if (content.playing) View.GONE else toggle)
-                setViewVisibility(R.id.rear_pause, if (content.playing) toggle else View.GONE)
+                // Dot's red pair replaces the white one; the unused pair stays GONE.
+                val red = style?.accentPlayPause == true
+                val play = if (red) R.id.rear_play_dot else R.id.rear_play
+                val pause = if (red) R.id.rear_pause_dot else R.id.rear_pause
+                if (red) {
+                    setViewVisibility(R.id.rear_play, View.GONE)
+                    setViewVisibility(R.id.rear_pause, View.GONE)
+                }
+                setViewVisibility(play, if (content.playing) View.GONE else toggle)
+                setViewVisibility(pause, if (content.playing) toggle else View.GONE)
                 setViewVisibility(R.id.rear_previous, if (buttons.previous) View.VISIBLE else View.INVISIBLE)
                 setViewVisibility(R.id.rear_next, if (buttons.next) View.VISIBLE else View.INVISIBLE)
                 bindCoverTap(context, content, intents)
                 setOnClickPendingIntent(R.id.rear_previous, intents.previous)
-                setOnClickPendingIntent(R.id.rear_play, intents.playPause)
-                setOnClickPendingIntent(R.id.rear_pause, intents.playPause)
+                setOnClickPendingIntent(play, intents.playPause)
+                setOnClickPendingIntent(pause, intents.playPause)
                 setOnClickPendingIntent(R.id.rear_next, intents.next)
                 bindExtra(content.extra, intents.custom)
             }
         val aodViews =
             RemoteViews(context.packageName, R.layout.rear_card_aod).apply {
-                bindTrack(content, roundedCover)
+                // AOD stays light: the title in the system font (uppercase with Dot), no bitmap tiles.
+                bindTrack(content, style, cardCover, null)
                 setBitmapOrHide(R.id.rear_background_0, backgrounds?.first())
             }
 
@@ -218,18 +235,23 @@ object CardRenderer {
 
         // Each RemoteViews parcels its distinct bitmaps once; pics carries the cover again.
         val coverBytes = roundedCover?.allocationByteCount ?: 0
+        val cardCoverBytes = cardCover?.allocationByteCount ?: 0
         val frameBytes = backgrounds?.distinct()?.sumOf { it.allocationByteCount } ?: 0
-        val rvBytes = coverBytes + frameBytes
-        val aodBytes = coverBytes + (backgrounds?.first()?.allocationByteCount ?: 0)
+        val tileBytes = titleTiles?.sumOf { it.allocationByteCount } ?: 0
+        val rvBytes = cardCoverBytes + frameBytes + tileBytes
+        val aodBytes = cardCoverBytes + (backgrounds?.first()?.allocationByteCount ?: 0)
         val cpuMs = (Debug.threadCpuTimeNanos() - cpuStart) / 1e6
         Log.d {
-            "Rendered cpu=%.1f ms wall=%.1f ms; bitmaps rv=%d aod=%d pics=%d shade=%d bytes; placeholder=%b".format(
+            "Rendered %s cpu=%.1f ms wall=%.1f ms; bitmaps rv=%d aod=%d pics=%d shade=%d bytes (frames %d, tiles %d); placeholder=%b".format(
+                if (style == null) "placeholder" else content.style.key,
                 cpuMs,
                 (SystemClock.elapsedRealtimeNanos() - wallStart) / 1e6,
                 rvBytes,
                 aodBytes,
                 coverBytes,
                 shadeIcon?.allocationByteCount ?: 0,
+                backgrounds?.size ?: 0,
+                titleTiles?.size ?: 0,
                 content.cover == null,
             )
         }
@@ -263,13 +285,25 @@ object CardRenderer {
     // Both layouts use the same IDs for these views.
     private fun RemoteViews.bindTrack(
         content: CardContent,
+        style: CardStyle?,
         cover: Bitmap?,
+        titleTiles: List<Bitmap>?,
     ) {
-        setTextViewText(R.id.rear_title, content.title)
+        val upper = style?.uppercase == true
+        if (titleTiles.isNullOrEmpty()) {
+            setTextViewText(R.id.rear_title, if (upper) content.title.toString().uppercase() else content.title)
+        } else {
+            // The title as bitmaps: the TextView goes, the first tile carries the text for accessibility.
+            setViewVisibility(R.id.rear_title, View.GONE)
+            setViewVisibility(R.id.rear_title_tiles, View.VISIBLE)
+            titleTileIds.forEachIndexed { index, id -> setBitmapOrHide(id, titleTiles.getOrNull(index)) }
+            setContentDescription(titleTileIds[0], content.title)
+        }
         if (content.artist.isNullOrBlank()) {
             setViewVisibility(R.id.rear_artist, View.GONE)
         } else {
-            setTextViewText(R.id.rear_artist, content.artist)
+            setTextViewText(R.id.rear_artist, if (upper) content.artist.toString().uppercase() else content.artist)
+            style?.artistColor?.let { setTextColor(R.id.rear_artist, it) }
         }
         setBitmapOrHide(R.id.rear_cover, cover)
     }
