@@ -30,6 +30,10 @@ HyperRear is a standalone Android app that shows a custom "Now playing" card on 
   `-PsignReleaseWithDebugKey` signs it with the debug key for local tests only. Never read, print or commit the
   keystore or its passwords. An APK signed with another key can't update an installed one: uninstall first, then
   grant the permissions again (Home lists them).
+- GitHub releases: tag `vX.Y.Z`, one asset `HyperRear-X.Y.Z.apk` signed with the release key, SHA-256 of the APK and
+  of the signing certificate at the end of the notes. The README points users to Obtainium's default GitHub source,
+  which needs exactly that (one APK per release; it skips pre-releases by default, and 1.0.0 is the first release
+  that isn't one). The user publishes releases; create them as drafts.
 - The original experiment sources (`handoff/`) were ported and deleted; the rules below are what was learned.
 
 ## How it works
