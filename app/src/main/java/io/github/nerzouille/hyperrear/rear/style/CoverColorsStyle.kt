@@ -6,7 +6,6 @@ package io.github.nerzouille.hyperrear.rear.style
 import android.graphics.Bitmap
 import io.github.nerzouille.hyperrear.Log
 import io.github.nerzouille.hyperrear.mcu.hct.Hct
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -35,32 +34,6 @@ import kotlin.math.min
  * Greyscale covers get [Graphite].
  */
 object CoverColorsStyle : CardStyle {
-    private class Level(
-        val minTone: Double,
-        val maxTone: Double,
-    )
-
-    private const val MIN_CHROMA = 20.0
-    private val levels = listOf(Level(20.0, 80.0), Level(10.0, 90.0), Level(5.0, 95.0))
-
-    // Median cut only between these bin counts; outside them, the most frequent bin.
-    private const val MIN_BINS_FOR_MEDIAN_CUT = 17
-    private const val MAX_BINS_FOR_MEDIAN_CUT = 999
-    private const val MEDIAN_CUT_BOXES = 16
-
-    // A winning box this small is noise among evenly spread colors: the most frequent bin is steadier. Set from NO
-    // BAP (1.9%, yellow instead of the native card's green); the next cover seen was Ivoire Feeling at 2.3%.
-    private const val MIN_BOX_SHARE = 0.02
-
-    // Color families.
-    private const val FAMILY_HALF_WIDTH = 15.0
-    private const val MIN_SECOND_FAMILY_DISTANCE = 40.0
-    private const val MIN_SECOND_FAMILY_SHARE = 0.10
-
-    // Below this the second family is too dull for an accent (NO BAP 22, MEGATRON 22; DIAMANT 36, N°14 53 kept).
-    private const val MIN_SECOND_FAMILY_CHROMA = 30.0
-    private const val SIMILAR_FAMILY_RATIO = 0.8
-
     private const val PRIMARY_CHROMA = 56.0
     private const val MAX_ACCENT_CHROMA = 40.0
     private const val TERTIARY_CHROMA = 24.0
@@ -83,93 +56,33 @@ object CoverColorsStyle : CardStyle {
     // Our darker top: the base at this share of its HSV value, fading into the base by 55% of the height.
     private const val TOP_VALUE_FACTOR = 0.6f
 
-    /** Pixels of one hue family: how many, their mean tone, and their most common color. */
-    private class Family(
-        val count: Int,
-        val meanTone: Double,
-        val top: Hct,
-    )
-
     override fun backgrounds(
         cover: Bitmap,
         moving: Boolean,
     ): List<Bitmap> = GlowBackground.frames(colors(cover), moving)
 
-    private fun hueDistance(
-        a: Double,
-        b: Double,
-    ): Double = abs(((b - a + 540.0) % 360.0) - 180.0)
-
-    private fun family(
-        histogram: CoverHistogram,
-        bins: List<Int>,
-    ): Family? {
-        if (bins.isEmpty()) return null
-        val count = bins.sumOf { histogram.counts[it] }
-        val meanTone = bins.sumOf { histogram.hct(it).tone * histogram.counts[it] } / count
-        return Family(count, meanTone, histogram.hct(bins.maxBy { histogram.counts[it] }))
-    }
-
-    /**
-     * The cover's main color (rule 1 above), or null for a greyscale cover (or none found). The app's theme is seeded
-     * with it (CardRenderer, HyperRearTheme), whatever the card style: the same pick, not a second algorithm.
-     */
-    fun mainColor(cover: Bitmap): Int? {
-        val histogram = CoverHistogram.of(cover)
-        if (Graphite.isGreyscale(Graphite.coloredShare(histogram))) return null
-        return mainColor(histogram)?.first
-    }
-
-    private fun mainColor(histogram: CoverHistogram): Pair<Int, String>? {
-        for ((index, level) in levels.withIndex()) {
-            val bins = histogram.passing(MIN_CHROMA, level.minTone, level.maxTone)
-            if (bins.isEmpty()) continue
-            val mostFrequent = CoverHistogram.argb(histogram.keys[bins.maxBy { histogram.counts[it] }])
-            if (bins.size !in MIN_BINS_FOR_MEDIAN_CUT..MAX_BINS_FOR_MEDIAN_CUT) {
-                return mostFrequent to "level $index, ${bins.size} bins, most frequent"
-            }
-            val box = histogram.medianCut(bins, MEDIAN_CUT_BOXES).first()
-            val share = box.count.toDouble() / histogram.total
-            val what = "level $index, ${bins.size} bins, median cut box #%06X %.1f%%".format(box.argb and 0xFFFFFF, share * 100)
-            return if (share < MIN_BOX_SHARE) mostFrequent to "$what < 2%, most frequent" else box.argb to what
-        }
-        return null
-    }
+    /** The cover's main color, or null for a greyscale cover: [CoverPalette.mainColor]. */
+    fun mainColor(cover: Bitmap): Int? = CoverPalette.mainColor(cover)
 
     private fun colors(cover: Bitmap): GlowColors {
-        val histogram = CoverHistogram.of(cover)
-        val coloredShare = Graphite.coloredShare(histogram)
-        if (Graphite.isGreyscale(coloredShare)) {
+        val palette = CoverPalette.of(cover)
+        val coloredShare = palette.coloredShare
+        if (palette.greyscale) {
             Log.d { "Colors (cover) colored=%.1f%% -> graphite".format(coloredShare * 100) }
             return Graphite.colors
         }
         // Unreachable past the greyscale check (5% colored pixels pass the loosest level), kept for safety.
-        val (mainArgb, how) = mainColor(histogram) ?: return Graphite.colors
-        val main = Hct.fromInt(mainArgb)
-
-        val colored = histogram.passing(Graphite.MIN_CHROMA, Graphite.MIN_TONE, Graphite.MAX_TONE)
-        val coloredCount = colored.sumOf { histogram.counts[it] }
-        val mainFamily = family(histogram, colored.filter { hueDistance(histogram.hct(it).hue, main.hue) <= FAMILY_HALF_WIDTH })
-
-        // The most populated 30-degree hue window among the hues far enough from the main one.
-        val far = colored.filter { hueDistance(histogram.hct(it).hue, main.hue) >= MIN_SECOND_FAMILY_DISTANCE }
-        val weights = DoubleArray(360)
-        far.forEach { weights[histogram.hct(it).hue.toInt().mod(360)] += histogram.counts[it].toDouble() }
-        val window = (2 * FAMILY_HALF_WIDTH).toInt()
-        val start = (0 until 360).maxBy { s -> (0 until window).sumOf { weights[(s + it) % 360] } }
-        val centre = (start + FAMILY_HALF_WIDTH) % 360.0
-        val candidate =
-            family(histogram, far.filter { hueDistance(histogram.hct(it).hue, centre) <= FAMILY_HALF_WIDTH })
-                ?.takeIf { it.count >= MIN_SECOND_FAMILY_SHARE * coloredCount }
-        val second = candidate?.takeIf { it.top.chroma >= MIN_SECOND_FAMILY_CHROMA }
-
-        // Similar sizes: the darker family is the base, the lighter one the accent.
-        val swapped =
-            second != null && mainFamily != null &&
-                min(second.count, mainFamily.count) >= SIMILAR_FAMILY_RATIO * max(second.count, mainFamily.count) &&
-                second.meanTone < mainFamily.meanTone
-        val baseHct = if (swapped) second!!.top else main
-        val accentHct = if (swapped) mainFamily!!.top else second?.top
+        val pick = palette.pick ?: return Graphite.colors
+        val mainArgb = pick.mainArgb
+        val how = pick.how
+        val main = pick.main
+        val coloredCount = pick.coloredCount
+        val mainFamily = pick.mainFamily
+        val candidate = pick.candidate
+        val second = pick.second
+        val swapped = pick.swapped
+        val baseHct = pick.baseHct
+        val accentHct = pick.accentHct
 
         val hue = baseHct.hue
         val primaryChroma = max(PRIMARY_CHROMA, baseHct.chroma)
@@ -186,7 +99,7 @@ object CoverColorsStyle : CardStyle {
             }
 
         Log.d {
-            fun describe(f: Family?) =
+            fun describe(f: CoverPalette.Family?) =
                 f?.let {
                     "hue %.0f chroma %.0f share %.0f%% tone %.0f".format(it.top.hue, it.top.chroma, 100.0 * it.count / coloredCount, it.meanTone)
                 } ?: "none"
